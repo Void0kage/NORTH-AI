@@ -1,0 +1,11 @@
+{
+  "name": "NORTH",
+  "version": "0.1.0",
+  "intelligence": "hybrid",
+  "permissions": "permission",
+  "interface": "adaptive",
+  "default_theme": "dark",
+  "default_route": "overview",
+  "cloud_provider": "groq",
+  "offline_fallback": true
+}
