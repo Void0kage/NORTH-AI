@@ -77,6 +77,16 @@ def test_first_admin_setup_is_one_time_and_logout_revokes_session(client: TestCl
     assert client.get("/api/settings").status_code == 401
 
 
+def test_first_admin_inherits_legacy_settings(client: TestClient) -> None:
+    with database.connect() as db:
+        db.execute(
+            "INSERT INTO settings(key, value) VALUES(?, ?)",
+            ("theme", '"obsidian"'),
+        )
+    create_admin(client)
+    assert client.get("/api/settings").json() == {"theme": "obsidian"}
+
+
 def test_docx_import_extracts_text_without_persisting_upload(client: TestClient) -> None:
     create_admin(client)
     document = Document()
