@@ -1244,14 +1244,14 @@
                 <div class="font-semibold mt-1">${NorthState.config.activeModel}</div>
               </div>
               <div class="p-3 surface-tertiary border border-theme rounded-[8px]">
-                <div class="text-dim font-mono-tech text-[10px]">OFFLINE FALLBACK</div>
-                <div class="font-semibold mt-1">${NorthState.config.fallbackModel}</div>
+                <div class="text-dim font-mono-tech text-[10px]">LOCAL MODEL STATUS</div>
+                <div class="font-semibold mt-1">Not connected yet</div>
               </div>
             </div>
             <div class="flex items-center justify-between pt-2">
               <div>
                 <div class="font-medium">Force Offline Local Mode</div>
-                <div class="text-sub">Route all inference strictly to on-device NPU.</div>
+                <div class="text-sub">Pause cloud requests. Built-in controls remain available; local AI is not connected yet.</div>
               </div>
               <button onclick="toggleOfflineMode()" class="px-3 py-1.5 north-btn border ${NorthState.config.offlineMode ? 'north-btn-accent border-transparent' : 'surface-tertiary border-theme'}">
                 ${NorthState.config.offlineMode ? 'OFFLINE ACTIVE' : 'HYBRID CLOUD+LOCAL'}
@@ -1701,7 +1701,7 @@
                   <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Copy as plain text
                 </button>
                 <button onclick="rateNorthMessage(${index}, 'dislike'); toggleMessageMenu(${index})" class="w-full flex items-center gap-2 px-3 py-2 text-left text-xs text-main hover:bg-accent-soft rounded">
-                  <i data-lucide="flag" class="w-3.5 h-3.5"></i> Report response
+                  <i data-lucide="flag" class="w-3.5 h-3.5"></i> Mark as not helpful
                 </button>
               </div>
             ` : ''}
