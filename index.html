@@ -246,18 +246,19 @@
         <button class="btn-ghost" onclick="closeGenericModal()">✕</button>
       </div>
 
-      <section id="htmlPreviewModal" class="modal-backdrop" aria-label="HTML preview">
-        <div class="card html-preview-card">
-          <div class="flex-between html-preview-heading">
-            <h2 id="htmlPreviewTitle">HTML Preview</h2>
-            <button class="btn-ghost" onclick="closeHtmlPreview()" aria-label="Close HTML preview">✕</button>
-          </div>
-          <iframe id="htmlPreviewFrame" title="Isolated HTML preview" sandbox="allow-scripts"></iframe>
-        </div>
-      </section>
       <div id="modalBody"></div>
     </div>
   </div>
+
+  <section id="htmlPreviewModal" class="modal-backdrop" aria-label="HTML preview">
+    <div class="card html-preview-card">
+      <div class="flex-between html-preview-heading">
+        <h2 id="htmlPreviewTitle">HTML Preview</h2>
+        <button class="btn-ghost" onclick="closeHtmlPreview()" aria-label="Close HTML preview">✕</button>
+      </div>
+      <iframe id="htmlPreviewFrame" title="Isolated HTML preview" sandbox="allow-scripts"></iframe>
+    </div>
+  </section>
 
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" style="position:fixed;bottom:36px;left:16px;z-index:70;display:flex;flex-direction:column;gap:6px;pointer-events:none;"></div>

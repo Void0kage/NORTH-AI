@@ -40,7 +40,7 @@
         { id: 'perm_theme', name: 'Visual & Theme Control', desc: 'Modify dark/obsidian/light themes and accent tokens.', enabled: true },
         { id: 'perm_fs_read', name: 'Read & Analyze Workspace Files', desc: 'Inspect source code and indexed library documents.', enabled: true },
         { id: 'perm_fs_write', name: 'Create & Edit Files', desc: 'Create or update files inside the NORTH virtual workspace.', enabled: true },
-        { id: 'perm_exec', name: 'Execute Sandbox Code', desc: 'Run JavaScript snippets inside the isolated Code Studio runner.', enabled: true },
+        { id: 'perm_exec', name: 'Execute Sandbox Code', desc: 'Run code in an isolated JavaScript sandbox (currently unavailable).', enabled: false },
         { id: 'perm_delete', name: 'Destructive Deletion', desc: 'Require explicit user confirmation before deleting records.', enabled: false }
       ],
 
@@ -97,7 +97,7 @@
       activeFileId: 'f_app',
       dirtyFiles: {},
       sandboxLogs: [
-        { type: 'info', text: 'NORTH Sandbox Runner initialized. Click "Run Code" to execute active JavaScript buffer.' }
+        { type: 'info', text: 'Code execution is disabled. NORTH can inspect source files and check Python syntax.' }
       ],
 
       libraries: [
@@ -393,40 +393,6 @@
             ctx.strokeStyle = innerCol;
             ctx.lineWidth = 1.05;
             ctx.globalAlpha = 0.65;
-          } else if (tab === 'voice') {
-            detailHtml = `
-              <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.6 Voice Output</h3>
-              <p>Generate and play a downloadable WAV voice track when you choose. Reply text is sent to the configured Groq voice service only after you press a voice button.</p>
-              <label class="voice-setting">
-                <span>Voice</span>
-                <select class="input-box" aria-label="Voice output" onchange="setVoiceName(this.value)">
-                  <option value="hannah" ${NorthState.config.voiceName === 'hannah' ? 'selected' : ''}>Hannah</option>
-                  <option value="troy" ${NorthState.config.voiceName === 'troy' ? 'selected' : ''}>Troy</option>
-                  <option value="austin" ${NorthState.config.voiceName === 'austin' ? 'selected' : ''}>Austin</option>
-                </select>
-              </label>
-              <div id="voiceSettingsStatus" class="voice-status" role="status" aria-live="polite">
-                Audio generation requires the backend and NORTH_GROQ_API_KEY.
-              </div>
-              <button class="btn" onclick="generateVoiceAudio('NORTH voice output test. Your audio file is ready to download.')">Generate test audio</button>
-            `;
-          } else if (tab === 'users' && currentUser && currentUser.role === 'admin') {
-            if (!NorthState.adminUsersLoaded) loadAdminUsers();
-            detailHtml = `
-              <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">Account Management</h3>
-              <p>Only administrators can add users. Each account has its own private chats, settings, workspace files, projects, and memories on this device.</p>
-              <form id="adminUserForm" class="auth-form">
-                <label>Email address<input name="email" type="email" autocomplete="off" required maxlength="254"></label>
-                <label>Temporary password (12+ characters)<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
-                <button type="submit" class="btn btn-accent">Create user account</button>
-              </form>
-              <div id="adminUsersStatus" role="status" aria-live="polite"></div>
-              <div class="account-list">
-                ${NorthState.adminUsers.map(account => `
-                  <div><strong>${account.email}</strong><span>${account.role}</span></div>
-                `).join('') || '<p>Loading user accounts…</p>'}
-              </div>
-            `;
           } else {
             ctx.strokeStyle = accent;
             ctx.lineWidth = 1.0;
@@ -504,7 +470,7 @@
           return {
             intent: 'EXEC_SANDBOX',
             target: 'code_studio.sandbox',
-            reply: 'Executed active JavaScript buffer inside the Code Studio sandbox.'
+            reply: 'JavaScript execution is disabled. Code Studio can inspect this file, but does not run it.'
           };
         }
 
@@ -789,7 +755,7 @@
       link.href = url;
       link.download = 'north-custom-style.css';
       link.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function getActiveFile() {
@@ -1095,7 +1061,7 @@
                       spellcheck="false"
                       oninput="handleStudioInput(this.value)"
                       onscroll="syncStudioScroll()"
-                    >${active.content}</textarea>
+                    >${escapeHtml(active.content)}</textarea>
                   </div>
                 </div>
               `}
@@ -1610,6 +1576,40 @@
             </div>
           </div>
         `;
+      } else if (tab === 'voice') {
+        detailHtml = `
+          <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.6 Voice Output</h3>
+          <p>Generate and play a downloadable WAV voice track when you choose. Reply text is sent to the configured Groq voice service only after you press a voice button.</p>
+          <label class="voice-setting">
+            <span>Voice</span>
+            <select class="input-box" aria-label="Voice output" onchange="setVoiceName(this.value)">
+              <option value="hannah" ${NorthState.config.voiceName === 'hannah' ? 'selected' : ''}>Hannah</option>
+              <option value="troy" ${NorthState.config.voiceName === 'troy' ? 'selected' : ''}>Troy</option>
+              <option value="austin" ${NorthState.config.voiceName === 'austin' ? 'selected' : ''}>Austin</option>
+            </select>
+          </label>
+          <div id="voiceSettingsStatus" class="voice-status" role="status" aria-live="polite">
+            Audio generation requires the backend and NORTH_GROQ_API_KEY.
+          </div>
+          <button class="btn" onclick="generateVoiceAudio('NORTH voice output test. Your audio file is ready to download.')">Generate test audio</button>
+        `;
+      } else if (tab === 'users' && currentUser && currentUser.role === 'admin') {
+        if (!NorthState.adminUsersLoaded) loadAdminUsers();
+        detailHtml = `
+          <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">Account Management</h3>
+          <p>Only administrators can add users. Each account has its own private chats, settings, workspace files, projects, and memories on this device.</p>
+          <form id="adminUserForm" class="auth-form">
+            <label>Email address<input name="email" type="email" autocomplete="off" required maxlength="254"></label>
+            <label>Temporary password (12+ characters)<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+            <button type="submit" class="btn btn-accent">Create user account</button>
+          </form>
+          <div id="adminUsersStatus" role="status" aria-live="polite"></div>
+          <div class="account-list">
+            ${NorthState.adminUsers.map(account => `
+              <div><strong>${account.email}</strong><span>${account.role}</span></div>
+            `).join('') || '<p>Loading user accounts…</p>'}
+          </div>
+        `;
       } else if (tab === 'permissions') {
         detailHtml = `
           <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.12 Tools & Control Core Permissions</h3>
@@ -1910,7 +1910,7 @@
       }
     }
 
-    function escapeConversationText(value) {
+    function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       })[character]);
@@ -1927,12 +1927,12 @@
             </div>
             <button class="btn btn-accent" onclick="startNewConversation()">＋ New conversation</button>
           </div>
-          ${conversationStorageError ? `<p role="status" style="color:var(--warning);margin-top:12px;">${escapeConversationText(conversationStorageError)}</p>` : ''}
+          ${conversationStorageError ? `<p role="status" style="color:var(--warning);margin-top:12px;">${escapeHtml(conversationStorageError)}</p>` : ''}
           ${conversations.length ? `
             <div class="conversation-list">
               ${conversations.map(conversation => `
-                <button class="conversation-item" data-conversation-id="${escapeConversationText(conversation.id)}">
-                  <span class="conversation-title">${escapeConversationText(conversation.title || 'Untitled conversation')}</span>
+                <button class="conversation-item" data-conversation-id="${escapeHtml(conversation.id)}">
+                  <span class="conversation-title">${escapeHtml(conversation.title || 'Untitled conversation')}</span>
                   <span class="conversation-meta">${conversation.messages.length} messages · ${new Date(conversation.updatedAt).toLocaleString()}</span>
                 </button>
               `).join('')}
