@@ -217,8 +217,6 @@
     <!-- Right: Quick System Controls & Mobile Assistant Toggle -->
     <div class="flex items-center gap-1.5">
       <div class="hidden xl:flex items-center gap-2 mr-2 text-[11px] font-mono-tech text-dim">
-        <span id="headerClock">12:44:00</span>
-        <span>•</span>
         <span id="headerModelBadge" class="text-sub">north-core-v2</span>
       </div>
 
@@ -1647,24 +1645,12 @@
             <div class="max-w-[88%] px-3 py-2 rounded-[10px] ${isUser ? 'north-btn-accent' : 'surface-tertiary border border-theme text-main'} break-words">
               ${content}
             </div>
-            <span class="text-[10px] font-mono-tech text-dim mt-1 px-1">
-              ${isUser ? 'YOU' : 'NORTH'} • ${escapeHTML(message.time)}
-            </span>
             ${!isUser ? `
-              <div class="flex flex-wrap gap-2 mt-2 text-xs">
-                <button onclick="copyNorthMessage(${index})" class="nav-item px-2 py-1 rounded" title="Copy response">
-                  <i data-lucide="copy" class="w-3.5 h-3.5 inline"></i> Copy
-                </button>
-                <button onclick="readNorthMessage(${index})" class="nav-item px-2 py-1 rounded" title="Read response aloud">
-                  <i data-lucide="volume-2" class="w-3.5 h-3.5 inline"></i> Read aloud
-                </button>
-                <button onclick="shareNorthMessage(${index})" class="nav-item px-2 py-1 rounded" title="Share response">
-                  <i data-lucide="share-2" class="w-3.5 h-3.5 inline"></i> Share
-                </button>
-                <button onclick="rateNorthMessage(${index}, 'like')" class="nav-item px-2 py-1 rounded" title="Helpful">
+              <div class="flex gap-2 mt-2 text-xs">
+                <button onclick="rateNorthMessage(${index}, 'like')" class="nav-item px-2 py-1 rounded" title="Helpful" aria-label="Helpful">
                   <i data-lucide="thumbs-up" class="w-3.5 h-3.5 inline"></i>
                 </button>
-                <button onclick="rateNorthMessage(${index}, 'dislike')" class="nav-item px-2 py-1 rounded" title="Not helpful">
+                <button onclick="rateNorthMessage(${index}, 'dislike')" class="nav-item px-2 py-1 rounded" title="Not helpful" aria-label="Not helpful">
                   <i data-lucide="thumbs-down" class="w-3.5 h-3.5 inline"></i>
                 </button>
               </div>
@@ -1712,9 +1698,9 @@
       try {
         const result = await window.NorthAPI.chat(message, northConversationId);
         pending.text = result.reply || 'The backend returned an empty response.';
-        pending.text += `\\n\\n[${result.provider || 'NORTH'}${result.offline ? ' • Offline' : ' • Online'}]`;
+        // Keep provider diagnostics out of the visible conversation.
       } catch (error) {
-        pending.text = `NORTH could not reach its backend: ${error.message}\\n\\nCheck that the backend is running in Termux.`;
+        pending.text = `NORTH could not reach its backend: ${error.message}\n\nCheck that the backend is running in Termux.`;
       }
 
       pending.time = new Date().toTimeString().slice(0, 5);
@@ -1980,12 +1966,6 @@
           closeCommandPalette();
         }
       });
-
-      // Live header clock
-      setInterval(() => {
-        const el = document.getElementById('headerClock');
-        if (el) el.textContent = new Date().toTimeString().slice(0, 8);
-      }, 1000);
 
       // Initial Render
       renderApp();
