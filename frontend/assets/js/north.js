@@ -24,6 +24,9 @@
       config: {
         theme: 'dark', // 'dark' | 'obsidian' | 'light'
         accent: '#38BDF8',
+        fontScale: 1,
+        fontFamily: 'system',
+        voiceName: 'hannah',
         activeModel: 'north-core-v2.6',
         fallbackModel: 'llama-3.2-local-8b',
         offlineMode: false,
@@ -142,6 +145,11 @@
         { id: 'a_2', name: 'Auto-Index Saved Code Files', schedule: 'On File Save', active: true, steps: ['TRIGGER: Studio Save', 'PARSE: AST Symbols', 'UPDATE: Code Library', 'AUDIT: Log'] }
       ],
 
+      adminUsers: [],
+      adminUsersLoaded: false,
+      workspaceSyncMessage: 'Account sync is ready.',
+      voiceAudioUrls: [],
+
       auditLogs: [
         { id: 'evt_1001', time: '13:00:01', intent: 'KERNEL_BOOT', target: 'north_os_v2.6', status: 'ALLOWED', undoable: false },
         { id: 'evt_1002', time: '13:00:02', intent: 'INIT_4D_CORE', target: 'tesseract_engine', status: 'ALLOWED', undoable: false }
@@ -159,6 +167,81 @@
         }
       ]
     };
+
+    let currentUser = null;
+    let workspaceStorageError = '';
+    let workspaceSyncTimer = 0;
+    let conversationSyncTimer = 0;
+
+    function setWorkspaceSyncMessage(message) {
+      NorthState.workspaceSyncMessage = message;
+      const status = document.getElementById('workspaceSyncStatus');
+      if (status) status.textContent = message;
+    }
+
+    function setConversationSyncMessage(message) {
+      const status = document.getElementById('conversationSyncStatus');
+      if (status) status.textContent = message;
+    }
+
+    function userStorageKey(key) {
+      return currentUser ? `${key}:${currentUser.id}` : key;
+    }
+
+    function persistWorkspaceState() {
+      if (!currentUser) return;
+      const payload = {
+        files: NorthState.files,
+        memories: NorthState.memories,
+        projects: NorthState.projects,
+        automations: NorthState.automations,
+        auditLogs: NorthState.auditLogs
+      };
+      try {
+        localStorage.setItem(userStorageKey('north-workspace-v1'), JSON.stringify(payload));
+      } catch (error) {
+        workspaceStorageError = 'Workspace data could not be saved in this browser.';
+        console.error(workspaceStorageError, error);
+        setWorkspaceSyncMessage(workspaceStorageError);
+      }
+      window.clearTimeout(workspaceSyncTimer);
+      setWorkspaceSyncMessage('Syncing your private workspace…');
+      workspaceSyncTimer = window.setTimeout(() => {
+        NorthAPI.saveWorkspace(payload).then(() => {
+          setWorkspaceSyncMessage('Workspace synced to your account.');
+        }).catch(error => {
+          setWorkspaceSyncMessage(`Workspace sync failed: ${error.message}`);
+        });
+      }, 400);
+    }
+
+    function restoreWorkspaceState(remotePayload) {
+      if (!currentUser) return;
+      try {
+        const saved = remotePayload && Object.keys(remotePayload).length
+          ? remotePayload
+          : JSON.parse(localStorage.getItem(userStorageKey('north-workspace-v1')) || 'null');
+        if (!saved || typeof saved !== 'object') return;
+        if (Array.isArray(saved.files) && saved.files.every(file =>
+          file && typeof file.id === 'string' && typeof file.name === 'string' &&
+          typeof file.content === 'string' && Array.isArray(file.tags)
+        )) NorthState.files = saved.files;
+        if (Array.isArray(saved.memories)) NorthState.memories = saved.memories;
+        if (Array.isArray(saved.projects)) NorthState.projects = saved.projects;
+        if (Array.isArray(saved.automations)) NorthState.automations = saved.automations;
+        if (Array.isArray(saved.auditLogs)) NorthState.auditLogs = saved.auditLogs;
+        if (!NorthState.files.some(file => file.id === NorthState.activeFileId)) {
+          NorthState.activeFileId = NorthState.files[0].id;
+        }
+        NorthState.openTabs = NorthState.openTabs.filter(id => NorthState.files.some(file => file.id === id));
+        if (!NorthState.openTabs.includes(NorthState.activeFileId)) {
+          NorthState.openTabs.push(NorthState.activeFileId);
+        }
+      } catch (error) {
+        workspaceStorageError = 'Saved workspace data could not be restored.';
+        console.error(workspaceStorageError, error);
+      }
+    }
 
     /* ==========================================================================
        2. 4D SPINNING TESSERACT ENGINE (STEREOGRAPHIC HYPERCUBE)
@@ -213,7 +296,6 @@
           if (lbl) lbl.textContent = Math.round(NorthState.tesseractZoom * 100) + '%';
         };        canvas.onclick = () => {
           NorthState.tesseractPulse = 1.0;
-          toast('4D Tesseract Core: Kinetic Phase Pulse');
         };
 
         if (!rafId) renderLoop();
@@ -311,6 +393,40 @@
             ctx.strokeStyle = innerCol;
             ctx.lineWidth = 1.05;
             ctx.globalAlpha = 0.65;
+          } else if (tab === 'voice') {
+            detailHtml = `
+              <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.6 Voice Output</h3>
+              <p>Generate and play a downloadable WAV voice track when you choose. Reply text is sent to the configured Groq voice service only after you press a voice button.</p>
+              <label class="voice-setting">
+                <span>Voice</span>
+                <select class="input-box" aria-label="Voice output" onchange="setVoiceName(this.value)">
+                  <option value="hannah" ${NorthState.config.voiceName === 'hannah' ? 'selected' : ''}>Hannah</option>
+                  <option value="troy" ${NorthState.config.voiceName === 'troy' ? 'selected' : ''}>Troy</option>
+                  <option value="austin" ${NorthState.config.voiceName === 'austin' ? 'selected' : ''}>Austin</option>
+                </select>
+              </label>
+              <div id="voiceSettingsStatus" class="voice-status" role="status" aria-live="polite">
+                Audio generation requires the backend and NORTH_GROQ_API_KEY.
+              </div>
+              <button class="btn" onclick="generateVoiceAudio('NORTH voice output test. Your audio file is ready to download.')">Generate test audio</button>
+            `;
+          } else if (tab === 'users' && currentUser && currentUser.role === 'admin') {
+            if (!NorthState.adminUsersLoaded) loadAdminUsers();
+            detailHtml = `
+              <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">Account Management</h3>
+              <p>Only administrators can add users. Each account has its own private chats, settings, workspace files, projects, and memories on this device.</p>
+              <form id="adminUserForm" class="auth-form">
+                <label>Email address<input name="email" type="email" autocomplete="off" required maxlength="254"></label>
+                <label>Temporary password (12+ characters)<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+                <button type="submit" class="btn btn-accent">Create user account</button>
+              </form>
+              <div id="adminUsersStatus" role="status" aria-live="polite"></div>
+              <div class="account-list">
+                ${NorthState.adminUsers.map(account => `
+                  <div><strong>${account.email}</strong><span>${account.role}</span></div>
+                `).join('') || '<p>Loading user accounts…</p>'}
+              </div>
+            `;
           } else {
             ctx.strokeStyle = accent;
             ctx.lineWidth = 1.0;
@@ -499,7 +615,6 @@
         applyTheme(entry.snapshot.theme);
         entry.undoable = false;
         entry.status = 'REVERTED';
-        toast(`Reverted action ${auditId}`);
         renderApp();
       },
 
@@ -529,6 +644,7 @@
     function applyTheme(theme) {
       NorthState.config.theme = theme;
       document.documentElement.setAttribute('data-theme', theme);
+      persistUiSettings();
       const sb = document.getElementById('sbThemeInfo');
       if (sb) sb.textContent = 'THEME: ' + theme.toUpperCase();
     }
@@ -541,8 +657,139 @@
       root.setProperty('--accent-soft', hex + '1F');
       root.setProperty('--accent-border', hex + '59');
       root.setProperty('--accent-glow', hex + '40');
-      toast('Accent token updated: ' + hex);
+      persistUiSettings();
       renderApp();
+    }
+
+    async function loadAdminUsers() {
+      try {
+        NorthState.adminUsers = await NorthAPI.getUsers();
+        NorthState.adminUsersLoaded = true;
+        if (NorthState.route === 'settings' && NorthState.settingsTab === 'users') renderApp();
+      } catch (error) {
+        NorthState.adminUsersLoaded = true;
+        const status = document.getElementById('adminUsersStatus');
+        if (status) status.textContent = `Could not load accounts: ${error.message}`;
+      }
+    }
+
+    async function createAdminUser(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const status = document.getElementById('adminUsersStatus');
+      const data = new FormData(form);
+      try {
+        await NorthAPI.createUser(String(data.get('email')), String(data.get('password')));
+        form.reset();
+        NorthState.adminUsersLoaded = false;
+        await loadAdminUsers();
+        if (status) status.textContent = 'Account created.';
+      } catch (error) {
+        if (status) status.textContent = `Could not create account: ${error.message}`;
+      }
+    }
+
+    function setFontScale(value) {
+      const scale = Number(value);
+      if (![0.9, 1, 1.1, 1.2].includes(scale)) return;
+      NorthState.config.fontScale = scale;
+      document.documentElement.style.setProperty('--font-scale', String(scale));
+      persistUiSettings();
+    }
+
+    function setVoiceName(value) {
+      if (!['hannah', 'troy', 'austin'].includes(value)) return;
+      NorthState.config.voiceName = value;
+      persistUiSettings();
+    }
+
+    async function generateVoiceAudio(text, button) {
+      const source = String(text || '').trim();
+      let status = document.getElementById('voiceSettingsStatus');
+      if (!status && button instanceof HTMLButtonElement) {
+        status = document.createElement('span');
+        status.className = 'voice-status';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        button.insertAdjacentElement('afterend', status);
+      }
+      if (!source) {
+        if (status) status.textContent = 'There is no reply text to convert.';
+        return;
+      }
+      if (source.length > 4000) {
+        if (status) status.textContent = 'This reply is over the 4,000-character audio limit.';
+        return;
+      }
+
+      const buttonText = button instanceof HTMLButtonElement ? button.textContent : '';
+      if (button instanceof HTMLButtonElement) {
+        button.disabled = true;
+        button.textContent = 'Generating audio…';
+      }
+      if (status) status.textContent = 'Sending this text to the configured voice provider…';
+      try {
+        const audioBlob = await NorthAPI.speech(source, NorthState.config.voiceName);
+        if (!audioBlob.size || !audioBlob.type.includes('audio')) {
+          throw new Error('The voice provider returned an invalid audio file.');
+        }
+        const url = URL.createObjectURL(audioBlob);
+        NorthState.voiceAudioUrls.push(url);
+        const output = document.createElement('div');
+        output.className = 'voice-output';
+        const player = document.createElement('audio');
+        player.controls = true;
+        player.preload = 'none';
+        player.src = url;
+        const download = document.createElement('a');
+        download.className = 'btn';
+        download.href = url;
+        download.download = `north-voice-${Date.now()}.wav`;
+        download.textContent = 'Download WAV';
+        output.append(player, download);
+        if (button instanceof HTMLButtonElement) {
+          button.insertAdjacentElement('afterend', output);
+        } else if (status) {
+          status.insertAdjacentElement('afterend', output);
+        }
+        if (status) status.textContent = 'Audio is ready. Play it here or download the WAV file.';
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Audio generation failed.';
+        if (status) status.textContent = message;
+        else if (button) button.title = message;
+      } finally {
+        if (button instanceof HTMLButtonElement) {
+          button.disabled = false;
+          button.textContent = buttonText;
+        }
+      }
+    }
+
+    function setFontFamily(value) {
+      const fonts = {
+        system: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        serif: 'Georgia, "Times New Roman", serif',
+        mono: 'ui-monospace, SFMono-Regular, Menlo, monospace'
+      };
+      if (!Object.prototype.hasOwnProperty.call(fonts, value)) return;
+      NorthState.config.fontFamily = value;
+      document.documentElement.style.setProperty('--font-sans', fonts[value]);
+      persistUiSettings();
+    }
+
+    function downloadCurrentStyle() {
+      const fonts = {
+        system: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        serif: 'Georgia, "Times New Roman", serif',
+        mono: 'ui-monospace, SFMono-Regular, Menlo, monospace'
+      };
+      const css = `:root {\n  --font-scale: ${NorthState.config.fontScale};\n  --font-sans: ${fonts[NorthState.config.fontFamily]};\n  --accent: ${NorthState.config.accent};\n}\nhtml { font-size: calc(16px * var(--font-scale)); }\nbody { font-family: var(--font-sans); }\n`;
+      const url = URL.createObjectURL(new Blob([css], { type: 'text/css' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'north-custom-style.css';
+      link.click();
+      URL.revokeObjectURL(url);
     }
 
     function getActiveFile() {
@@ -593,22 +840,45 @@
         .replace(/>/g, '&gt;');
 
       if (lang === 'javascript' || lang === 'python') {
-        esc = esc
-          .replace(/(\/\/.*|#.*)/g, '<span class="tok-com">$1</span>')
-          .replace(/(".*?"|'.*?'|`.*?`)/g, '<span class="tok-str">$1</span>')
-          .replace(/\b(const|let|var|function|return|if|else|for|while|class|def|self|import|from|True|False|None)\b/g, '<span class="tok-kw">$1</span>')
-          .replace(/\b(\d+(\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+        const tokenPattern = /(\/\/[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:const|let|var|function|return|if|else|for|while|class|def|self|import|from|True|False|None)\b|\b\d+(?:\.\d+)?\b)/g;
+        esc = esc.replace(tokenPattern, (match) => {
+          if (match.startsWith('//') || match.startsWith('#')) {
+            return `<span class="tok-com">${match}</span>`;
+          }
+          if (match.startsWith('"') || match.startsWith("'") || match.startsWith('`')) {
+            return `<span class="tok-str">${match}</span>`;
+          }
+          if (/^\d/.test(match)) {
+            return `<span class="tok-num">${match}</span>`;
+          }
+          return `<span class="tok-kw">${match}</span>`;
+        });
       }
       return esc + '\n';
     }
 
-    function runActiveSandbox() {
+    async function runActiveSandbox() {
       const file = getActiveFile();
       NorthState.sandboxLogs = [];
+      if (file.lang === 'python') {
+        try {
+          const result = await NorthAPI.checkPython(file.content);
+          NorthState.sandboxLogs.push({
+            type: result.valid ? 'info' : 'err',
+            text: result.valid
+              ? result.message
+              : `Syntax error on line ${result.line || '?'}: ${result.message}`
+          });
+        } catch (error) {
+          NorthState.sandboxLogs.push({ type: 'err', text: `Python syntax check failed: ${error.message}` });
+        }
+        renderApp();
+        return;
+      }
       if (file.lang !== 'javascript') {
         NorthState.sandboxLogs.push({
           type: 'warn',
-          text: `[Static Analysis] ${file.name} (${file.lang.toUpperCase()}): Syntax verified (${file.content.split('\n').length} lines). Live execution supports JavaScript buffers.`
+          text: `[Static Analysis] ${file.name} (${file.lang.toUpperCase()}): ${file.content.split('\n').length} lines. This file type is not executable in the browser.`
         });
         renderApp();
         return;
@@ -631,19 +901,12 @@
       return `
         <div style="display:flex;flex-direction:column;gap:16px;">
           <!-- Top Configurable Widget Bar -->
-          <div class="flex-between" style="flex-wrap:wrap;gap:8px;">
+          <div class="flex-between overview-heading" style="flex-wrap:wrap;gap:8px;">
             <div class="flex-row">
-              <span class="badge">NORTH CONTROL CENTRE</span>
+              <span class="badge">SYSTEM OVERVIEW</span>
               <span class="mono" style="font-size:11px;color:var(--text-muted);">${dateStr}</span>
             </div>
-            <div class="flex-row" style="flex-wrap:wrap;">
-              <span class="mono" style="font-size:10.5px;color:var(--text-muted);">WIDGETS:</span>
-              ${Object.keys(w).map(k => `
-                <button class="btn" style="padding:3px 8px;font-size:11px;${w[k] ? 'border-color:var(--accent-border);color:var(--accent);' : 'opacity:0.55;'}" onclick="NorthState.widgets['${k}']=!NorthState.widgets['${k}']; renderApp();">
-                  ${w[k] ? '✓' : '+'} ${k}
-                </button>
-              `).join('')}
-            </div>
+            <span class="mono overview-status">NORTH • WORKSPACE READY</span>
           </div>
 
           <!-- Hero Welcome + 4D Tesseract Core -->
@@ -775,7 +1038,9 @@
               <button class="btn" onclick="openNewFileModal()">+ New File</button>
               <button class="btn" onclick="saveActiveStudioFile()">💾 Save (${NorthState.dirtyFiles[active.id] ? 'Unsaved*' : 'Synced'})</button>
               <button class="btn" onclick="askNorthAboutActiveFile()">◈ Ask NORTH About File</button>
-              <button class="btn btn-accent" onclick="runActiveSandbox()">▶ Run Code</button>
+              ${active.lang === 'html' ? '<button class="btn" onclick="openHtmlPreview()">Preview HTML</button>' : ''}
+              ${active.lang === 'javascript' ? '<button class="btn btn-accent" onclick="runActiveSandbox()">▶ Run Code</button>' : ''}
+              ${active.lang === 'python' ? '<button class="btn btn-accent" onclick="runActiveSandbox()">Check Python syntax</button>' : ''}
             </div>
           </div>
 
@@ -815,19 +1080,25 @@
                 }).join('')}
               </div>
 
-              <div class="editor-stage">
-                <div id="ideGutter" class="line-gutter">${gutterHtml}</div>
-                <div class="code-container" id="ideScrollBox">
-                  <pre id="ideHighlight" class="code-highlight">${highlightCode(active.content, active.lang)}</pre>
-                  <textarea
-                    id="ideTextarea"
-                    class="code-textarea"
-                    spellcheck="false"
-                    oninput="handleStudioInput(this.value)"
-                    onscroll="syncStudioScroll()"
-                  >${active.content}</textarea>
+              ${active.lang === 'image' ? `
+                <div class="editor-stage image-editor">
+                  <img src="${active.content}" alt="Preview of ${active.name}" />
                 </div>
-              </div>
+              ` : `
+                <div class="editor-stage">
+                  <div id="ideGutter" class="line-gutter">${gutterHtml}</div>
+                  <div class="code-container" id="ideScrollBox">
+                    <pre id="ideHighlight" class="code-highlight">${highlightCode(active.content, active.lang)}</pre>
+                    <textarea
+                      id="ideTextarea"
+                      class="code-textarea"
+                      spellcheck="false"
+                      oninput="handleStudioInput(this.value)"
+                      onscroll="syncStudioScroll()"
+                    >${active.content}</textarea>
+                  </div>
+                </div>
+              `}
 
               <!-- Integrated Sandbox Output Console -->
               <div class="sandbox-console">
@@ -869,8 +1140,27 @@
       const active = getActiveFile();
       NorthState.dirtyFiles[active.id] = false;
       active.updated = 'Just now';
-      toast(`Saved ${active.name} to virtual workspace`);
       renderApp();
+    }
+
+    function openHtmlPreview() {
+      const active = getActiveFile();
+      if (active.lang !== 'html') return;
+      const frame = document.getElementById('htmlPreviewFrame');
+      const title = document.getElementById('htmlPreviewTitle');
+      const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:;">';
+      const source = active.content;
+      const headIndex = source.toLowerCase().indexOf('<head>');
+      frame.srcdoc = headIndex >= 0
+        ? source.slice(0, headIndex + 6) + policy + source.slice(headIndex + 6)
+        : `<!doctype html><html><head>${policy}</head><body>${source}</body></html>`;
+      title.textContent = `Preview: ${active.name}`;
+      document.getElementById('htmlPreviewModal').classList.add('open');
+    }
+
+    function closeHtmlPreview() {
+      document.getElementById('htmlPreviewFrame').srcdoc = '';
+      document.getElementById('htmlPreviewModal').classList.remove('open');
     }
 
     function askNorthAboutActiveFile() {
@@ -880,7 +1170,6 @@
       NorthState.messages.push({ sender: 'user', text: `Analyze ${f.name}`, time: nowHHMM() });
       NorthState.messages.push({ sender: 'north', text: msg, time: nowHHMM() });
       renderChat();
-      toast('NORTH analyzed ' + f.name);
     }
 
     function renderFilesView() {
@@ -896,13 +1185,16 @@
           <div class="flex-between" style="flex-wrap:wrap;gap:10px;">
             <div>
               <h1 style="font-size:17px;font-weight:700;">Workspace File Manager</h1>
-              <p style="font-size:12px;color:var(--text-secondary);">Hierarchical project storage directly linked to Code Studio and NORTH Control Core.</p>
+              <p style="font-size:12px;color:var(--text-secondary);">Private workspace files are synced to your NORTH account. HTML preview runs in an isolated frame; Python is inspected, not executed.</p>
             </div>
             <div class="flex-row">
               <input type="text" class="input-box" placeholder="Search files or tags..." value="${NorthState.fileSearch}" oninput="NorthState.fileSearch=this.value; renderApp();" />
+              <button class="btn" onclick="document.getElementById('workspaceUpload').click()">Import files</button>
               <button class="btn btn-accent" onclick="openNewFileModal()">+ Create File</button>
+              <input id="workspaceUpload" type="file" hidden multiple accept=".txt,.md,.html,.py,.js,.css,.json,.sql,.docx,.png,.jpg,.jpeg,.gif,.webp" onchange="importWorkspaceFiles(this.files)" />
             </div>
           </div>
+          <div id="workspaceSyncStatus" role="status" aria-live="polite">${NorthState.workspaceSyncMessage || 'Account sync is ready.'}</div>
 
           <div class="card" style="overflow:hidden;">
             <table style="width:100%;border-collapse:collapse;text-align:left;font-size:12px;">
@@ -924,7 +1216,7 @@
                     <td style="padding:10px 14px;color:var(--text-muted);" class="mono">${f.updated}</td>
                     <td style="padding:10px 14px;text-align:right;">
                       <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="openFileInStudio('${f.id}'); renderApp();">Open in Studio</button>
-                      <button class="btn-ghost" style="color:var(--danger);" onclick="deleteVirtualFile('${f.id}')">✕</button>
+                      <button class="btn-ghost" style="color:var(--danger);" onclick="deleteVirtualFile('${f.id}')" ${NorthState.files.length <= 1 ? 'disabled title="Keep at least one workspace file"' : 'title="Delete file"'}>✕</button>
                     </td>
                   </tr>
                 `).join('')}
@@ -935,9 +1227,66 @@
       `;
     }
 
+    async function importWorkspaceFiles(fileList) {
+      const status = document.getElementById('workspaceSyncStatus');
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const extensionMap = {
+        txt: 'text', md: 'markdown', html: 'html', py: 'python',
+        js: 'javascript', css: 'css', json: 'json', sql: 'sql'
+      };
+      for (const file of files) {
+        if (file.size > 5_000_000) {
+          if (status) status.textContent = `${file.name} exceeds the 5 MB import limit.`;
+          continue;
+        }
+        const ext = file.name.split('.').pop().toLowerCase();
+        const safeName = file.name.normalize('NFKC').replace(/[^\w .()-]/g, '_').slice(0, 120);
+        try {
+          let content;
+          let lang;
+          if (ext === 'docx') {
+            const result = await NorthAPI.extractWord(file);
+            content = result.text;
+            lang = 'text';
+          } else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) {
+            content = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error(`Could not read ${safeName}.`));
+              reader.readAsDataURL(file);
+            });
+            lang = 'image';
+          } else if (Object.prototype.hasOwnProperty.call(extensionMap, ext)) {
+            content = await file.text();
+            lang = extensionMap[ext];
+          } else {
+            if (status) status.textContent = `${safeName} is not a supported file type.`;
+            continue;
+          }
+          const entry = {
+            id: `import_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            name: safeName,
+            folder: 'NORTH/imports',
+            lang,
+            tags: ['imported'],
+            updated: 'Just now',
+            content
+          };
+          NorthState.files.unshift(entry);
+          NorthState.openTabs.push(entry.id);
+          NorthState.activeFileId = entry.id;
+          if (status) status.textContent = `${safeName} imported into your private workspace.`;
+        } catch (error) {
+          if (status) status.textContent = `Could not import ${safeName}: ${error.message}`;
+        }
+      }
+      document.getElementById('workspaceUpload').value = '';
+      renderApp();
+    }
+
     function deleteVirtualFile(id) {
       if (NorthState.files.length <= 1) {
-        toast('Cannot delete the last workspace file');
         return;
       }
       NorthState.files = NorthState.files.filter(f => f.id !== id);
@@ -945,7 +1294,6 @@
       if (NorthState.activeFileId === id) {
         NorthState.activeFileId = NorthState.files[0].id;
       }
-      toast('File removed from workspace');
       renderApp();
     }
 
@@ -1126,7 +1474,7 @@
                   <div class="mono" style="font-size:11px;color:var(--text-muted);">${a.schedule}</div>
                 </div>
                 <div class="flex-row">
-                  <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="toast('Triggered workflow: ${a.name}')">▶ Run Now</button>
+                  <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="NorthState.shellHistory.push({type:'sys',text:'Triggered workflow: ${a.name}'}); renderDrawer();">▶ Run Now</button>
                   <button class="btn ${a.active ? 'btn-accent' : ''}" style="padding:4px 9px;font-size:11px;" onclick="a.active=!a.active; renderApp();">
                     ${a.active ? 'ACTIVE' : 'PAUSED'}
                   </button>
@@ -1191,6 +1539,7 @@
         ['developer', '5.13 Developer'],
         ['about', '5.14 About NORTH']
       ];
+      if (currentUser && currentUser.role === 'admin') sections.push(['users', '5.15 Users']);
 
       const tab = NorthState.settingsTab;
       const accents = [
@@ -1214,6 +1563,34 @@
                 <button class="btn ${NorthState.config.theme === 'dark' ? 'btn-accent' : ''}" onclick="applyTheme('dark'); renderApp();">Graphite Dark</button>
                 <button class="btn ${NorthState.config.theme === 'obsidian' ? 'btn-accent' : ''}" onclick="applyTheme('obsidian'); renderApp();">OLED Obsidian</button>
                 <button class="btn ${NorthState.config.theme === 'light' ? 'btn-accent' : ''}" onclick="applyTheme('light'); renderApp();">Light Mode</button>
+              </div>
+            </div>
+
+            <div class="typography-settings">
+              <div>
+                <div style="font-weight:600;">Typography</div>
+                <div style="font-size:11.5px;color:var(--text-secondary);">Adjust readable text size and font style across screens.</div>
+              </div>
+              <label>
+                <span>Text size</span>
+                <select class="input-box" aria-label="Text size" onchange="setFontScale(this.value)">
+                  <option value="0.9" ${NorthState.config.fontScale === 0.9 ? 'selected' : ''}>Compact</option>
+                  <option value="1" ${NorthState.config.fontScale === 1 ? 'selected' : ''}>Default</option>
+                  <option value="1.1" ${NorthState.config.fontScale === 1.1 ? 'selected' : ''}>Large</option>
+                  <option value="1.2" ${NorthState.config.fontScale === 1.2 ? 'selected' : ''}>Extra large</option>
+                </select>
+              </label>
+              <label>
+                <span>Font style</span>
+                <select class="input-box" aria-label="Font style" onchange="setFontFamily(this.value)">
+                  <option value="system" ${NorthState.config.fontFamily === 'system' ? 'selected' : ''}>System sans-serif</option>
+                  <option value="serif" ${NorthState.config.fontFamily === 'serif' ? 'selected' : ''}>Serif</option>
+                  <option value="mono" ${NorthState.config.fontFamily === 'mono' ? 'selected' : ''}>Monospace</option>
+                </select>
+              </label>
+              <div class="flex-row typography-downloads">
+                <button class="btn" onclick="downloadCurrentStyle()">Download current style</button>
+                <a class="btn" href="./frontend/assets/css/north.css" download="north.css">Download full stylesheet</a>
               </div>
             </div>
 
@@ -1284,7 +1661,7 @@
             <span class="badge">CONTROL CORE MANAGED</span>
           </div>
 
-          <div style="display:grid;grid-template-columns:210px 1fr;gap:14px;">
+          <div class="settings-layout">
             <div class="card" style="padding:6px;display:flex;flex-direction:column;gap:2px;">
               ${sections.map(([id, label]) => `
                 <button class="nav-btn ${tab === id ? 'active' : ''}" onclick="NorthState.settingsTab='${id}'; renderApp();">${label}</button>
@@ -1302,7 +1679,6 @@
       const p = NorthState.permissions.find(x => x.id === id);
       if (!p) return;
       p.enabled = !p.enabled;
-      toast(`${p.name}: ${p.enabled ? 'ALLOWED' : 'RESTRICTED'}`);
       renderApp();
     }
 
@@ -1413,6 +1789,10 @@
       const sbFile = document.getElementById('sbActiveFile');
       if (sbRoute) sbRoute.textContent = 'VIEW: ' + r.toUpperCase();
       if (sbFile) sbFile.textContent = 'FILE: ' + getActiveFile().name;
+      document.querySelectorAll('.mobile-nav [data-route]').forEach(btn => {
+        if (btn.getAttribute('data-route') === r) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
 
       if (r === 'overview') {
         ws.innerHTML = renderOverview();
@@ -1434,162 +1814,300 @@
         ws.innerHTML = renderAutomationsView();
       } else if (r === 'monitor') {
         ws.innerHTML = renderMonitorView();
+      } else if (r === 'conversations') {
+        ws.innerHTML = renderConversationsView();
       } else if (r === 'settings') {
         ws.innerHTML = renderSettingsView();
       }
 
       renderChat();
       renderDrawer();
+      persistWorkspaceState();
     }
+
+    const CHAT_HISTORY_KEY = 'north-chat-history-v1';
+    const MAX_SAVED_CONVERSATIONS = 30;
+    let northConversationId = 'north-' + Date.now().toString(36);
+    let conversationStorageError = '';
 
     function renderChat() {
       const stream = document.getElementById('chatStream');
       if (!stream) return;
-      stream.innerHTML = NorthState.messages.map(m => {
-        const isUser = m.sender === 'user';
-        return `
-          <div style="display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};">
-            <div style="max-width:88%;padding:8px 11px;border-radius:8px;font-size:12.5px;line-height:1.5;${isUser ? 'background:var(--accent);color:#06090E;font-weight:500;' : 'background:var(--bg-tertiary);border:1px solid var(--border-subtle);color:var(--text-primary);'}">
-              ${m.text}
-            </div>
-            <span class="mono" style="font-size:9.5px;color:var(--text-muted);margin-top:3px;">${isUser ? 'YOU' : 'NORTH'} • ${m.time}</span>
-          </div>
-        `;
-      }).join('');
+
+      NorthState.voiceAudioUrls.forEach(URL.revokeObjectURL);
+      NorthState.voiceAudioUrls = [];
+      stream.replaceChildren();
+      NorthState.messages.forEach(message => {
+        const isUser = message.sender === 'user';
+        const wrapper = document.createElement('div');
+        wrapper.style.cssText = `display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};`;
+
+        const bubble = document.createElement('div');
+        bubble.style.cssText = `max-width:88%;padding:8px 11px;border-radius:8px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;${isUser
+          ? 'background:var(--accent);color:#06090E;font-weight:500;'
+          : 'background:var(--bg-tertiary);border:1px solid var(--border-subtle);color:var(--text-primary);'}`;
+        bubble.textContent = message.text;
+
+        const timestamp = document.createElement('span');
+        timestamp.className = 'mono';
+        timestamp.style.cssText = 'font-size:9.5px;color:var(--text-muted);margin-top:3px;';
+        timestamp.textContent = `${isUser ? 'YOU' : 'NORTH'} • ${message.time}`;
+        wrapper.append(bubble, timestamp);
+        if (!isUser) {
+          const voiceButton = document.createElement('button');
+          voiceButton.className = 'btn voice-message-button';
+          voiceButton.type = 'button';
+          voiceButton.textContent = '♫ Create voice audio';
+          voiceButton.setAttribute('aria-label', 'Create and download voice audio for this reply');
+          voiceButton.addEventListener('click', () => generateVoiceAudio(message.text, voiceButton));
+          wrapper.appendChild(voiceButton);
+        }
+        stream.appendChild(wrapper);
+      });
+
       stream.scrollTop = stream.scrollHeight;
     }
 
-    function sendUserDirective(text) {
+    function readConversationHistory() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(userStorageKey(CHAT_HISTORY_KEY)) || '[]');
+        return Array.isArray(saved) ? saved : [];
+      } catch (error) {
+        conversationStorageError = 'Conversation history could not be read from this browser.';
+        console.error(conversationStorageError, error);
+        return [];
+      }
+    }
 
-function renderChat() {
-  const stream = document.getElementById('chatStream');
-  if (!stream) return;
+    function saveCurrentConversation() {
+      if (!NorthState.messages.some(message => message.sender === 'user')) return;
+      const history = readConversationHistory();
+      const firstUserMessage = NorthState.messages.find(message => message.sender === 'user');
+      const conversation = {
+        id: northConversationId,
+        title: firstUserMessage.text.slice(0, 72),
+        updatedAt: Date.now(),
+        messages: NorthState.messages.slice(-100)
+      };
 
-  stream.innerHTML = '';
+      try {
+        const updated = [conversation, ...history.filter(item => item.id !== northConversationId)]
+          .slice(0, MAX_SAVED_CONVERSATIONS);
+        localStorage.setItem(userStorageKey(CHAT_HISTORY_KEY), JSON.stringify(updated));
+        conversationStorageError = '';
+        window.clearTimeout(conversationSyncTimer);
+        setConversationSyncMessage('Syncing conversation history…');
+        conversationSyncTimer = window.setTimeout(() => {
+          NorthAPI.saveConversations(updated).then(() => {
+            setConversationSyncMessage('Conversation history synced to your account.');
+          }).catch(error => {
+            setConversationSyncMessage(`Conversation sync failed: ${error.message}`);
+          });
+        }, 400);
+      } catch (error) {
+        conversationStorageError = 'Conversation history could not be saved in this browser.';
+        console.error(conversationStorageError, error);
+      }
+    }
 
-  NorthState.messages.forEach(m => {
-    const isUser = m.sender === 'user';
+    function escapeConversationText(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
+    }
 
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText =
-      `display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};`;
+    function renderConversationsView() {
+      const conversations = readConversationHistory();
+      return `
+        <section class="conversation-history">
+          <div class="flex-between" style="flex-wrap:wrap;gap:12px;">
+            <div>
+              <h1 style="font-size:20px;font-weight:700;">Conversation history</h1>
+              <p style="color:var(--text-secondary);margin-top:4px;">Private to your NORTH account and synced to its database.</p>
+            </div>
+            <button class="btn btn-accent" onclick="startNewConversation()">＋ New conversation</button>
+          </div>
+          ${conversationStorageError ? `<p role="status" style="color:var(--warning);margin-top:12px;">${escapeConversationText(conversationStorageError)}</p>` : ''}
+          ${conversations.length ? `
+            <div class="conversation-list">
+              ${conversations.map(conversation => `
+                <button class="conversation-item" data-conversation-id="${escapeConversationText(conversation.id)}">
+                  <span class="conversation-title">${escapeConversationText(conversation.title || 'Untitled conversation')}</span>
+                  <span class="conversation-meta">${conversation.messages.length} messages · ${new Date(conversation.updatedAt).toLocaleString()}</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : '<p class="conversation-empty">Your saved conversations will appear here.</p>'}
+        </section>
+      `;
+    }
 
-    const bubble = document.createElement('div');
-    bubble.style.cssText =
-      `max-width:88%;padding:8px 11px;border-radius:8px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;${isUser
-        ? 'background:var(--accent);color:#06090E;font-weight:500;'
-        : 'background:var(--bg-tertiary);border:1px solid var(--border-subtle);color:var(--text-primary);'}`;
-
-    bubble.textContent = m.text;
-
-    const timestamp = document.createElement('span');
-    timestamp.className = 'mono';
-    timestamp.style.cssText =
-      'font-size:9.5px;color:var(--text-muted);margin-top:3px;';
-    timestamp.textContent = `${isUser ? 'YOU' : 'NORTH'} • ${m.time}`;
-
-    wrapper.append(bubble, timestamp);
-    stream.appendChild(wrapper);
-  });
-
-  stream.scrollTop = stream.scrollHeight;
-}
-
-let northConversationId =
-  'north-' + Date.now().toString(36);
-
-async function sendUserDirective(text) {
-  if (!text || !text.trim()) return;
-
-  const message = text.trim();
-
-  NorthState.messages.push({
-    sender: 'user',
-    text: message,
-    time: nowHHMM()
-  });
-
-  renderChat();
-
-  const parsed = ControlCore.parseDirective(message);
-
-  // Only recognised local commands go through Control Core.
-  if (parsed.intent !== 'COGNITIVE_REPLY') {
-    const reply = ControlCore.execute(parsed);
-
-    NorthState.messages.push({
-      sender: 'north',
-      text: reply,
-      time: nowHHMM()
-    });
-
-    renderChat();
-    return;
-  }
-
-  // Natural-language messages go to the real AI backend.
-  const loadingMessage = {
-    sender: 'north',
-    text: 'NORTH is processing your request...',
-    time: nowHHMM()
-  };
-
-  NorthState.messages.push(loadingMessage);
-  renderChat();
-
-  try {
-    const result = await NorthAPI.chat(
-      message,
-      northConversationId
-    );
-
-    loadingMessage.text =
-      `${result.reply}\n\n[${result.provider}${result.offline ? ' • Offline' : ' • Online'}]`;
-
-  } catch (error) {
-    loadingMessage.text =
-      `Connection error: ${error.message}\n\nCheck that the NORTH backend is running.`;
-  }
-
-  loadingMessage.time = nowHHMM();
-  renderChat();
-}
-
-function clearChat() {
-  NorthState.messages = [{
-    sender: 'north',
-    text: 'Conversation buffer reset. Control Core standing by.',
-    time: nowHHMM()
-  }];
-
-  northConversationId = 'north-' + Date.now().toString(36);
-  renderChat();
-}
-  if (!text || !text.trim()) return;
-      NorthState.messages.push({ sender: 'user', text, time: nowHHMM() });
-      const parsed = ControlCore.parseDirective(text);
-      const reply = ControlCore.execute(parsed);
-      NorthState.messages.push({ sender: 'north', text: reply, time: nowHHMM() });
+    function loadSavedConversation(id) {
+      const conversation = readConversationHistory().find(item => item.id === id);
+      if (!conversation || !Array.isArray(conversation.messages)) return;
+      northConversationId = conversation.id;
+      NorthState.messages = conversation.messages;
+      NorthState.route = 'overview';
       renderApp();
     }
 
-    function clearChat() {
-      NorthState.messages = [{ sender: 'north', text: 'Conversation buffer reset. Control Core standing by.', time: nowHHMM() }];
+    function restoreLatestConversation() {
+      const latest = readConversationHistory()
+        .sort((left, right) => (right.updatedAt || 0) - (left.updatedAt || 0))[0];
+      if (!latest || !Array.isArray(latest.messages)) return;
+      northConversationId = latest.id;
+      NorthState.messages = latest.messages;
+    }
+
+    function startNewConversation() {
+      saveCurrentConversation();
+      northConversationId = 'north-' + Date.now().toString(36);
+      NorthState.messages = [{
+        sender: 'north',
+        text: 'NORTH Control Core online. Start a new conversation whenever you are ready.',
+        time: nowHHMM()
+      }];
+      NorthState.route = 'overview';
+      renderApp();
+      document.getElementById('chatInput').focus();
+    }
+
+    async function sendUserDirective(text) {
+      if (!text || !text.trim()) return;
+      const message = text.trim();
+      NorthState.messages.push({ sender: 'user', text: message, time: nowHHMM() });
+      saveCurrentConversation();
       renderChat();
+
+      const parsed = ControlCore.parseDirective(message);
+      if (parsed.intent !== 'COGNITIVE_REPLY') {
+        const reply = ControlCore.execute(parsed);
+        NorthState.messages.push({ sender: 'north', text: reply, time: nowHHMM() });
+        saveCurrentConversation();
+        renderChat();
+        return;
+      }
+
+      const loadingMessage = { sender: 'north', text: 'NORTH is processing your request...', time: nowHHMM() };
+      NorthState.messages.push(loadingMessage);
+      saveCurrentConversation();
+      renderChat();
+
+      try {
+        const result = await NorthAPI.chat(message, northConversationId);
+        loadingMessage.text = `${result.reply}\n\n[${result.provider}${result.offline ? ' • Offline' : ' • Online'}]`;
+      } catch (error) {
+        loadingMessage.text = `Connection error: ${error.message}\n\nCheck that the NORTH backend is running.`;
+      }
+
+      loadingMessage.time = nowHHMM();
+      saveCurrentConversation();
+      renderChat();
+    }
+
+    function clearChat() {
+      startNewConversation();
     }
 
     function nowHHMM() {
       return new Date().toTimeString().slice(0, 5);
     }
 
-    function toast(msg) {
-      const stack = document.getElementById('toastStack');
-      const el = document.createElement('div');
-      el.className = 'mono';
-      el.style.cssText = 'padding:7px 12px;background:var(--bg-elevated);border:1px solid var(--accent-border);color:var(--text-primary);border-radius:6px;font-size:11px;box-shadow:0 8px 24px rgba(0,0,0,0.45);';
-      el.textContent = msg;
-      stack.appendChild(el);
-      setTimeout(() => el.remove(), 2500);
+    async function refreshBackendStatus() {
+      const badge = document.getElementById('backendStatusBadge');
+      const label = document.getElementById('hdrModeText');
+      if (!badge || !label) return;
+
+      try {
+        const status = await NorthAPI.health();
+        NorthState.voiceOutputAvailable = Boolean(status.voice_output_configured);
+        badge.classList.remove('badge-warn');
+        badge.classList.add('badge-ok');
+        label.textContent = status.cloud_provider_configured ? 'CLOUD CONFIGURED' : 'RULES FALLBACK';
+        badge.title = status.cloud_provider_configured
+          ? 'Backend is online; a cloud provider is configured.'
+          : 'Backend is online; responses use the built-in rules fallback.';
+      } catch (error) {
+        badge.classList.remove('badge-ok');
+        badge.classList.add('badge-warn');
+        label.textContent = 'API OFFLINE';
+        badge.title = `NORTH backend is unreachable: ${error.message}`;
+      }
+    }
+
+    function persistUiSettings() {
+      const settings = {
+        theme: NorthState.config.theme,
+        accent: NorthState.config.accent,
+        fontScale: NorthState.config.fontScale,
+        fontFamily: NorthState.config.fontFamily,
+        voiceName: NorthState.config.voiceName
+      };
+      try {
+        localStorage.setItem(userStorageKey('north-ui-settings-v1'), JSON.stringify(settings));
+      } catch (error) {
+        console.error('Could not save NORTH appearance settings.', error);
+      }
+      if (currentUser) {
+        NorthAPI.updateSettings({
+          theme: settings.theme,
+          accent: settings.accent,
+          font_scale: settings.fontScale,
+          font_family: settings.fontFamily,
+          voice_name: settings.voiceName
+        }).catch(error => {
+          const status = document.getElementById('appearanceStatus');
+          if (status) status.textContent = `Saved locally; account sync failed: ${error.message}`;
+          console.error('Could not sync NORTH appearance settings.', error);
+        });
+      }
+    }
+
+    async function restoreUiSettings() {
+      try {
+        const localSettings = JSON.parse(localStorage.getItem(userStorageKey('north-ui-settings-v1')) || '{}');
+        const remoteSettings = await NorthAPI.getSettings();
+        const settings = {
+          ...localSettings,
+          ...remoteSettings,
+          fontScale: remoteSettings.font_scale ?? localSettings.fontScale,
+          fontFamily: remoteSettings.font_family ?? localSettings.fontFamily,
+          voiceName: remoteSettings.voice_name ?? localSettings.voiceName
+        };
+        if (['dark', 'obsidian', 'light'].includes(settings.theme)) {
+          NorthState.config.theme = settings.theme;
+          document.documentElement.setAttribute('data-theme', settings.theme);
+        }
+        if (typeof settings.accent === 'string' && /^#[0-9a-f]{6}$/i.test(settings.accent)) {
+          NorthState.config.accent = settings.accent;
+          const root = document.documentElement.style;
+          root.setProperty('--accent', settings.accent);
+          root.setProperty('--accent-hover', settings.accent);
+          root.setProperty('--accent-soft', settings.accent + '1F');
+          root.setProperty('--accent-border', settings.accent + '59');
+          root.setProperty('--accent-glow', settings.accent + '40');
+        }
+        if ([0.9, 1, 1.1, 1.2].includes(settings.fontScale)) {
+          NorthState.config.fontScale = settings.fontScale;
+          document.documentElement.style.setProperty('--font-scale', String(settings.fontScale));
+        }
+        if (['system', 'serif', 'mono'].includes(settings.fontFamily)) {
+          NorthState.config.fontFamily = settings.fontFamily;
+          const fonts = {
+            system: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            serif: 'Georgia, "Times New Roman", serif',
+            mono: 'ui-monospace, SFMono-Regular, Menlo, monospace'
+          };
+          document.documentElement.style.setProperty('--font-sans', fonts[settings.fontFamily]);
+        }
+        if (['hannah', 'troy', 'austin'].includes(settings.voiceName)) {
+          NorthState.config.voiceName = settings.voiceName;
+        }
+      } catch (error) {
+        const status = document.getElementById('authStatus');
+        if (status) status.textContent = `Could not load your account settings: ${error.message}`;
+        throw error;
+      }
     }
 
     // Generic Modal & New File Modal
@@ -1666,10 +2184,109 @@ function clearChat() {
     /* ==========================================================================
        8. EVENT BINDINGS & INITIALIZATION
        ========================================================================== */
-    window.addEventListener('DOMContentLoaded', () => {
+    function showAuthScreen(message, setupAvailable) {
+      document.getElementById('authScreen').hidden = false;
+      document.getElementById('authStatus').textContent = message;
+      document.getElementById('showSetupBtn').hidden = !setupAvailable;
+      document.getElementById('setupForm').hidden = true;
+      document.getElementById('loginForm').hidden = false;
+    }
+
+    async function activateUserSession(user) {
+      currentUser = user;
+      document.getElementById('accountEmail').textContent = user.email;
+      document.getElementById('accountRole').textContent = user.role === 'admin' ? 'Administrator' : 'User';
+      try {
+        await restoreUiSettings();
+        const [workspace, conversations] = await Promise.all([
+          NorthAPI.getWorkspace(),
+          NorthAPI.getConversations()
+        ]);
+        restoreWorkspaceState(workspace.payload);
+        if (Array.isArray(conversations.payload) && conversations.payload.length) {
+          try {
+            localStorage.setItem(userStorageKey(CHAT_HISTORY_KEY), JSON.stringify(conversations.payload));
+          } catch (error) {
+            conversationStorageError = 'Conversation history could not be cached in this browser.';
+            console.error(conversationStorageError, error);
+          }
+        } else if (readConversationHistory().length) {
+          await NorthAPI.saveConversations(readConversationHistory());
+        }
+        restoreLatestConversation();
+        document.getElementById('authScreen').hidden = true;
+        await refreshBackendStatus();
+        renderApp();
+      } catch (error) {
+        currentUser = null;
+        showAuthScreen(`Signed in, but the account could not be initialized: ${error.message}`, false);
+      }
+    }
+
+    async function handleSignIn(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const status = document.getElementById('authStatus');
+      const submit = form.querySelector('button[type="submit"]');
+      const data = new FormData(form);
+      submit.disabled = true;
+      status.textContent = 'Signing in…';
+      try {
+        const result = await NorthAPI.login(String(data.get('email')), String(data.get('password')));
+        await activateUserSession(result.user);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    async function handleAdminSetup(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const status = document.getElementById('authStatus');
+      const submit = form.querySelector('button[type="submit"]');
+      const data = new FormData(form);
+      submit.disabled = true;
+      status.textContent = 'Creating the first administrator…';
+      try {
+        const result = await NorthAPI.setupAdmin(
+          String(data.get('email')),
+          String(data.get('password')),
+          String(data.get('setup_key'))
+        );
+        await activateUserSession(result.user);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    async function signOut() {
+      try {
+        await NorthAPI.logout();
+        window.location.reload();
+      } catch (error) {
+        console.error('Could not sign out of NORTH.', error);
+        document.getElementById('accountRole').textContent = `Sign-out failed: ${error.message}`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('loginForm').addEventListener('submit', handleSignIn);
+      document.getElementById('setupForm').addEventListener('submit', handleAdminSetup);
+      document.getElementById('showSetupBtn').addEventListener('click', () => {
+        const setup = document.getElementById('setupForm');
+        const login = document.getElementById('loginForm');
+        setup.hidden = !setup.hidden;
+        login.hidden = !login.hidden;
+        document.getElementById('authTitle').textContent = setup.hidden ? 'Sign in to NORTH' : 'Set up NORTH';
+      });
+      document.getElementById('logoutBtn').addEventListener('click', signOut);
       // Responsive mobile buttons check
       const updateMobileButtons = () => {
-        const isMobile = window.innerWidth <= 1024;
+        const isMobile = window.innerWidth <= 1199;
         document.getElementById('mobileSidebarBtn').style.display = isMobile ? 'inline-flex' : 'none';
         document.getElementById('mobileChatBtn').style.display = isMobile ? 'inline-flex' : 'none';
         document.getElementById('closeMobileChatBtn').style.display = isMobile ? 'inline-flex' : 'none';
@@ -1684,6 +2301,22 @@ function clearChat() {
           ControlCore.execute({ intent: 'NAVIGATE', target: btn.getAttribute('data-route') });
           closeDrawers();
         });
+      });
+
+      document.querySelectorAll('.mobile-nav [data-route]').forEach(btn => {
+        btn.addEventListener('click', closeDrawers);
+      });
+
+      document.getElementById('mainWorkspace').addEventListener('click', event => {
+        const target = event.target instanceof Element
+          ? event.target.closest('[data-conversation-id]')
+          : null;
+        if (target) loadSavedConversation(target.getAttribute('data-conversation-id'));
+      });
+      document.getElementById('mainWorkspace').addEventListener('submit', event => {
+        if (event.target instanceof HTMLFormElement && event.target.id === 'adminUserForm') {
+          createAdminUser(event);
+        }
       });
 
       // Collapse Desktop Sidebar
@@ -1702,15 +2335,26 @@ function clearChat() {
         sb.classList.remove('mobile-open');
         asst.classList.remove('mobile-open');
         overlay.style.display = 'none';
+        overlay.setAttribute('aria-hidden', 'true');
+        document.getElementById('mobileSidebarBtn').setAttribute('aria-expanded', 'false');
+        document.getElementById('mobileChatBtn').setAttribute('aria-expanded', 'false');
       }
 
       document.getElementById('mobileSidebarBtn').addEventListener('click', () => {
+        asst.classList.remove('mobile-open');
         sb.classList.add('mobile-open');
         overlay.style.display = 'block';
+        overlay.setAttribute('aria-hidden', 'false');
+        document.getElementById('mobileSidebarBtn').setAttribute('aria-expanded', 'true');
+        document.getElementById('mobileChatBtn').setAttribute('aria-expanded', 'false');
       });
       document.getElementById('mobileChatBtn').addEventListener('click', () => {
+        sb.classList.remove('mobile-open');
         asst.classList.add('mobile-open');
         overlay.style.display = 'block';
+        overlay.setAttribute('aria-hidden', 'false');
+        document.getElementById('mobileSidebarBtn').setAttribute('aria-expanded', 'false');
+        document.getElementById('mobileChatBtn').setAttribute('aria-expanded', 'true');
       });
       document.getElementById('closeMobileChatBtn').addEventListener('click', closeDrawers);
       overlay.addEventListener('click', closeDrawers);
@@ -1767,8 +2411,12 @@ function clearChat() {
         } else if (e.key === 'Escape') {
           closePalette();
           closeGenericModal();
+          closeHtmlPreview();
           closeDrawers();
         }
+      });
+      document.getElementById('htmlPreviewModal').addEventListener('click', event => {
+        if (event.target === event.currentTarget) closeHtmlPreview();
       });
 
       // Live Status Bar Clock
@@ -1777,6 +2425,20 @@ function clearChat() {
         if (el) el.textContent = new Date().toTimeString().slice(0, 8);
       }, 1000);
 
-      renderApp();
+      try {
+        const session = await NorthAPI.authSession();
+        if (session.authenticated) {
+          await activateUserSession(session.user);
+        } else {
+          showAuthScreen(
+            session.setup_available
+              ? 'Create the first administrator with the setup key configured on the backend.'
+              : 'Sign in to your NORTH account. If this is a new installation, configure NORTH_SETUP_KEY on the backend first.',
+            session.setup_available
+          );
+        }
+      } catch (error) {
+        showAuthScreen(`NORTH API is unavailable: ${error.message}. Start the backend and try again.`, false);
+      }
     });
 

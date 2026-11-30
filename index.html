@@ -2,35 +2,60 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0C10" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%230A0C10%22/><path d=%22M18 45V19h7l14 17V19h7v26h-7L25 28v17z%22 fill=%22%2338BDF8%22/></svg>" />
   <title>NORTH AI — Personal Intelligence Operating System</title>
   <link rel="stylesheet" href="./frontend/assets/css/north.css">
 </head>
 <body>
+  <section id="authScreen" class="auth-screen" hidden aria-labelledby="authTitle">
+    <div class="card auth-card">
+      <div class="auth-brand"><span class="mono">N</span><strong>NORTH</strong></div>
+      <h1 id="authTitle">Sign in to NORTH</h1>
+      <p id="authStatus" role="status" aria-live="polite">Connect to the NORTH backend to continue.</p>
+      <form id="loginForm" class="auth-form">
+        <label>Email address<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+        <button class="btn btn-accent" type="submit">Sign in</button>
+      </form>
+      <form id="setupForm" class="auth-form" hidden>
+        <label>First administrator email<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label>New password (12+ characters)<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+        <label>Setup key<input name="setup_key" type="password" autocomplete="off" required minlength="24" maxlength="256"></label>
+        <button class="btn btn-accent" type="submit">Create administrator</button>
+      </form>
+      <button id="showSetupBtn" class="btn auth-setup-toggle" type="button" hidden>First-time administrator setup</button>
+    </div>
+  </section>
 
   <!-- ========================================================================
        TOP SYSTEM COMMAND HEADER
        ======================================================================== -->
   <header class="os-header">
     <div class="flex-row">
-      <button id="mobileSidebarBtn" class="btn-ghost" style="display:none;" aria-label="Menu">☰</button>
+      <button id="mobileSidebarBtn" class="btn-ghost" style="display:none;" aria-label="Open navigation" aria-expanded="false">☰</button>
       <button id="collapseSidebarBtn" class="btn-ghost" title="Toggle Sidebar">◫</button>
 
       <div class="flex-row" style="cursor:pointer;" onclick="ControlCore.execute({intent:'NAVIGATE', target:'overview'})">
         <div style="width:26px;height:26px;border-radius:6px;border:1px solid var(--accent-border);background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent);" class="mono">N</div>
         <span style="font-weight:700;letter-spacing:0.06em;">NORTH</span>
-        <span class="mono" style="font-size:10.5px;color:var(--text-muted);">OS v2.6</span>
+        <span id="brandVersion" class="mono" style="font-size:10.5px;color:var(--text-muted);">OS v2.6</span>
       </div>
 
-      <span class="badge-ok badge" style="margin-left:6px;">
+      <span class="badge badge-warn" id="backendStatusBadge" role="status" aria-live="polite" title="Checking backend connection" style="margin-left:6px;">
         <span style="width:6px;height:6px;border-radius:50%;background:var(--success);display:inline-block;"></span>
-        <span id="hdrModeText">HYBRID</span>
+        <span id="hdrModeText">CHECKING</span>
       </span>
     </div>
 
     <!-- Command Palette Trigger (Ctrl+K) -->
-    <button id="openPaletteBtn" class="btn" style="min-width:240px;justify-content:space-between;color:var(--text-secondary);">
-      <span>⌘ Command or ask NORTH...</span>
+    <button id="openPaletteBtn" class="btn" style="min-width:240px;justify-content:space-between;color:var(--text-secondary);" aria-label="Search commands or ask NORTH">
+      <span>⌘ Ask NORTH or search...</span>
       <kbd class="mono" style="font-size:10px;padding:1px 5px;border:1px solid var(--border-subtle);border-radius:4px;background:var(--bg-secondary);">Ctrl K</kbd>
     </button>
 
@@ -41,7 +66,7 @@
         <span>Shell</span>
       </button>
       <button id="cycleThemeBtn" class="btn" title="Cycle Theme: Graphite / Obsidian / Light">◑ Theme</button>
-      <button id="mobileChatBtn" class="btn btn-accent" style="display:none;">NORTH AI</button>
+      <button id="mobileChatBtn" class="btn btn-accent" style="display:none;" aria-label="Open NORTH assistant" aria-expanded="false">AI</button>
     </div>
   </header>
 
@@ -49,7 +74,7 @@
        MAIN 5-REGION BODY
        ======================================================================== -->
   <div class="os-body">
-    <div id="mobileOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:35;"></div>
+    <div id="mobileOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:35;" aria-hidden="true"></div>
 
     <!-- REGION 1: NAVIGATION SIDEBAR -->
     <aside id="osSidebar" class="os-sidebar">
@@ -57,6 +82,7 @@
         <div>
           <div class="nav-group-label sb-hide">Workspace</div>
           <button class="nav-btn" data-route="overview"><span>◈</span><span class="sb-hide">Overview</span></button>
+          <button class="nav-btn" data-route="conversations"><span>▤</span><span class="sb-hide">Conversations</span></button>
           <button class="nav-btn" data-route="studio"><span>⌨</span><span class="sb-hide">Code Studio</span></button>
           <button class="nav-btn" data-route="files"><span>▤</span><span class="sb-hide">Files & Tree</span></button>
           <button class="nav-btn" data-route="projects"><span>❖</span><span class="sb-hide">Projects</span></button>
@@ -81,11 +107,11 @@
         <div class="flex-row">
           <div class="mono" style="width:28px;height:28px;border-radius:6px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--accent);font-size:11px;">NU</div>
           <div class="sb-hide">
-            <div style="font-size:12px;font-weight:600;">NORTH Operator</div>
-            <div style="font-size:10.5px;color:var(--text-muted);">Local Vault Active</div>
+            <div id="accountEmail" style="font-size:12px;font-weight:600;">NORTH Operator</div>
+            <div id="accountRole" style="font-size:10.5px;color:var(--text-muted);">Local Vault Active</div>
           </div>
         </div>
-        <span style="width:7px;height:7px;border-radius:50%;background:var(--success);"></span>
+        <button id="logoutBtn" class="btn-ghost" type="button" title="Sign out of NORTH">↪</button>
       </div>
     </aside>
 
@@ -169,6 +195,7 @@
       </div>
 
       <!-- Composer -->
+      <div id="conversationSyncStatus" class="conversation-sync-status" role="status" aria-live="polite"></div>
       <form id="chatForm" style="padding:10px;border-top:1px solid var(--border-subtle);display:flex;gap:6px;">
         <input id="chatInput" type="text" class="input-box" style="flex:1;" autocomplete="off" placeholder="Command NORTH (e.g. 'Open router.js' or 'Create file notes.md')..." />
         <button type="submit" class="btn btn-accent">↑</button>
@@ -191,12 +218,12 @@
   </footer>
 
   <!-- MOBILE BOTTOM NAVIGATION -->
-  <nav class="mobile-nav">
-    <button class="btn-ghost" onclick="ControlCore.execute({intent:'NAVIGATE', target:'overview'})">◈ Home</button>
-    <button class="btn-ghost" onclick="ControlCore.execute({intent:'NAVIGATE', target:'studio'})">⌨ Studio</button>
-    <button class="btn-ghost" onclick="ControlCore.execute({intent:'NAVIGATE', target:'files'})">▤ Files</button>
-    <button class="btn-ghost" onclick="ControlCore.execute({intent:'NAVIGATE', target:'libraries'})">◫ Libs</button>
-    <button class="btn-ghost" onclick="ControlCore.execute({intent:'NAVIGATE', target:'settings'})">☰ Settings</button>
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button class="btn-ghost" data-route="overview" onclick="ControlCore.execute({intent:'NAVIGATE', target:'overview'})">◈ Home</button>
+    <button class="btn-ghost" data-route="conversations" onclick="ControlCore.execute({intent:'NAVIGATE', target:'conversations'})">▤ History</button>
+    <button class="btn-ghost" data-route="studio" onclick="ControlCore.execute({intent:'NAVIGATE', target:'studio'})">⌨ Studio</button>
+    <button class="btn-ghost" data-route="files" onclick="ControlCore.execute({intent:'NAVIGATE', target:'files'})">▤ Files</button>
+    <button class="btn-ghost" data-route="settings" onclick="ControlCore.execute({intent:'NAVIGATE', target:'settings'})">☰ Settings</button>
   </nav>
 
   <!-- COMMAND PALETTE MODAL (Ctrl+K) -->
@@ -218,6 +245,16 @@
         <h3 id="modalTitle" style="font-size:14px;font-weight:600;">Modal</h3>
         <button class="btn-ghost" onclick="closeGenericModal()">✕</button>
       </div>
+
+      <section id="htmlPreviewModal" class="modal-backdrop" aria-label="HTML preview">
+        <div class="card html-preview-card">
+          <div class="flex-between html-preview-heading">
+            <h2 id="htmlPreviewTitle">HTML Preview</h2>
+            <button class="btn-ghost" onclick="closeHtmlPreview()" aria-label="Close HTML preview">✕</button>
+          </div>
+          <iframe id="htmlPreviewFrame" title="Isolated HTML preview" sandbox="allow-scripts"></iframe>
+        </div>
+      </section>
       <div id="modalBody"></div>
     </div>
   </div>
