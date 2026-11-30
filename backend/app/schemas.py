@@ -1,9 +1,17 @@
 import re
+from typing import Literal
 from pydantic import BaseModel, Field, field_validator
+
+class ChatHistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=12000)
+
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
-    conversation_id: str | None = None
+    conversation_id: str | None = Field(default=None, max_length=128)
+    history: list[ChatHistoryMessage] = Field(default_factory=list, max_length=16)
+    offline_mode: bool = False
 
 class ChatResponse(BaseModel):
     reply: str
@@ -17,6 +25,7 @@ class SettingsUpdate(BaseModel):
     font_scale: float | None = Field(default=None, ge=0.9, le=1.2)
     font_family: str | None = Field(default=None, pattern="^(system|serif|mono)$")
     voice_name: str | None = Field(default=None, pattern="^(hannah|troy|austin)$")
+    offline_mode: bool | None = None
 
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
