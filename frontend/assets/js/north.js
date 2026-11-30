@@ -998,7 +998,7 @@
           <div class="flex-between" style="flex-wrap:wrap;gap:8px;">
             <div>
               <h1 style="font-size:17px;font-weight:700;">NORTH Code Studio</h1>
-              <p style="font-size:12px;color:var(--text-secondary);">Multi-tab workspace IDE with live syntax highlighting and JavaScript sandbox runner.</p>
+              <p style="font-size:12px;color:var(--text-secondary);">Multi-tab workspace IDE with syntax highlighting, isolated HTML preview, and Python syntax checks.</p>
             </div>
             <div class="flex-row" style="flex-wrap:wrap;">
               <button class="btn" onclick="openNewFileModal()">+ New File</button>
@@ -1194,16 +1194,16 @@
     }
 
     async function importWorkspaceFiles(fileList) {
-      const status = document.getElementById('workspaceSyncStatus');
       const files = Array.from(fileList || []);
       if (!files.length) return;
+      let importMessage = '';
       const extensionMap = {
         txt: 'text', md: 'markdown', html: 'html', py: 'python',
         js: 'javascript', css: 'css', json: 'json', sql: 'sql'
       };
       for (const file of files) {
         if (file.size > 5_000_000) {
-          if (status) status.textContent = `${file.name} exceeds the 5 MB import limit.`;
+          importMessage = `${file.name} exceeds the 5 MB import limit.`;
           continue;
         }
         const ext = file.name.split('.').pop().toLowerCase();
@@ -1227,7 +1227,7 @@
             content = await file.text();
             lang = extensionMap[ext];
           } else {
-            if (status) status.textContent = `${safeName} is not a supported file type.`;
+            importMessage = `${safeName} is not a supported file type.`;
             continue;
           }
           const entry = {
@@ -1242,13 +1242,15 @@
           NorthState.files.unshift(entry);
           NorthState.openTabs.push(entry.id);
           NorthState.activeFileId = entry.id;
-          if (status) status.textContent = `${safeName} imported into your private workspace.`;
+          importMessage = `${safeName} imported into your private workspace.`;
         } catch (error) {
-          if (status) status.textContent = `Could not import ${safeName}: ${error.message}`;
+          importMessage = `Could not import ${safeName}: ${error.message}`;
         }
       }
       document.getElementById('workspaceUpload').value = '';
+      NorthState.workspaceSyncMessage = importMessage;
       renderApp();
+      setWorkspaceSyncMessage(importMessage);
     }
 
     function deleteVirtualFile(id) {
@@ -1765,7 +1767,10 @@
         const f = NorthState.files.find(x => x.name.toLowerCase() === arg.toLowerCase());
         if (f) openFileInStudio(f.id);
         runActiveSandbox();
-        NorthState.shellHistory.push({ type: 'sys', text: `Executed ${getActiveFile().name} in Sandbox Runner.` });
+        NorthState.shellHistory.push({
+          type: 'sys',
+          text: `Execution is disabled. NORTH can inspect ${getActiveFile().name} but will not run it.`
+        });
       } else {
         const parsed = ControlCore.parseDirective(cmd);
         const res = ControlCore.execute(parsed);
