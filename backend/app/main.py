@@ -158,7 +158,15 @@ def add_user(payload: UserCreate, user: dict = Depends(current_user)) -> dict:
 
 @app.post(f"{API_PREFIX}/chat", response_model=ChatResponse, dependencies=[Depends(current_user)])
 async def chat(request: ChatRequest) -> ChatResponse:
-    reply, provider, offline = await generate_reply(request.message)
+    history = [
+        {"role": item.role, "content": item.content}
+        for item in request.history
+    ]
+    reply, provider, offline = await generate_reply(
+        request.message,
+        history=history,
+        force_offline=request.offline_mode,
+    )
     return ChatResponse(reply=reply, provider=provider, offline=offline)
 
 @app.post(f"{API_PREFIX}/audio/speech", dependencies=[Depends(current_user)])
@@ -244,7 +252,7 @@ def get_settings(user: dict = Depends(current_user)) -> dict:
 @app.patch(f"{API_PREFIX}/settings")
 def patch_settings(request: SettingsUpdate, user: dict = Depends(current_user)) -> dict:
     updates = request.model_dump(exclude_none=True)
-    allowed = {"theme", "accent", "response_style", "font_scale", "font_family", "voice_name"}
+    allowed = {"theme", "accent", "response_style", "font_scale", "font_family", "voice_name", "offline_mode"}
     if set(updates) - allowed:
         raise HTTPException(status_code=400, detail="Unsupported settings field.")
     if "theme" in updates and updates["theme"] not in {"dark", "obsidian", "light"}:
