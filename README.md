@@ -34,6 +34,8 @@ Workspace files, settings, and conversation history are stored per account in SQ
 
 The overview's widget toggle strip has been removed to give content more room. Typography can be changed in Settings → Appearance. Use its links to download the full stylesheet or export your current font/accent settings.
 
+The application shell is cached by the service worker for repeat visits. If the API cannot be reached, NORTH opens an isolated offline guest workspace stored separately on the device. Offline rules mode bypasses cloud inference and provides only basic built-in responses; it is not a bundled local language model. Guest data is not synced to an account.
+
 Suggested next additions: account recovery and admin password reset, encrypted backups, per-account data export/deletion, and a real OS-level isolated Python runtime before enabling Python execution.
 
 See docs/ARCHITECTURE.md. Features will be implemented and tested in small stages.
