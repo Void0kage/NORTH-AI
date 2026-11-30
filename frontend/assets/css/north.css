@@ -530,4 +530,107 @@
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
     .flex-between { display: flex; align-items: center; justify-content: space-between; }
     .flex-row { display: flex; align-items: center; gap: 8px; }
-  
+
+
+/* NORTH MOBILE RESPONSIVE LAYER */
+@media (max-width: 600px) {
+  html,
+  body {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .os-workspace {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    padding-bottom: 20px;
+    overflow-x: hidden;
+  }
+
+  .os-center-col {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .os-assistant {
+    width: 100%;
+    max-width: none;
+    left: 0;
+    right: 0;
+    top: 46px;
+    bottom: 52px;
+    border-left: none;
+  }
+
+  .os-sidebar {
+    width: min(280px, 85vw);
+    top: 46px;
+    bottom: 52px;
+    z-index: 50;
+  }
+
+  .mobile-nav {
+    height: 52px;
+    position: relative;
+    z-index: 45;
+  }
+
+  .grid-2,
+  .grid-4 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .btn {
+    min-height: 36px;
+  }
+
+  input,
+  textarea,
+  select {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .ide-shell {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ide-tree {
+    max-height: 130px;
+    overflow-y: auto;
+  }
+
+  .terminal-drawer {
+    height: 45vh;
+    max-height: 360px;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-backdrop > * {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .os-workspace {
+    padding: 9px;
+  }
+
+  .grid-2,
+  .grid-4 {
+    gap: 8px;
+  }
+}
+

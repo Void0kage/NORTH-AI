@@ -211,9 +211,7 @@
           NorthState.tesseractZoom = Math.min(1.45, Math.max(0.7, NorthState.tesseractZoom - e.deltaY * 0.0008));
           const lbl = document.getElementById('tessZoomLabel');
           if (lbl) lbl.textContent = Math.round(NorthState.tesseractZoom * 100) + '%';
-        };
-
-        canvas.onclick = () => {
+        };        canvas.onclick = () => {
           NorthState.tesseractPulse = 1.0;
           toast('4D Tesseract Core: Kinetic Phase Pulse');
         };
@@ -1462,7 +1460,112 @@
     }
 
     function sendUserDirective(text) {
-      if (!text || !text.trim()) return;
+
+function renderChat() {
+  const stream = document.getElementById('chatStream');
+  if (!stream) return;
+
+  stream.innerHTML = '';
+
+  NorthState.messages.forEach(m => {
+    const isUser = m.sender === 'user';
+
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText =
+      `display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};`;
+
+    const bubble = document.createElement('div');
+    bubble.style.cssText =
+      `max-width:88%;padding:8px 11px;border-radius:8px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;${isUser
+        ? 'background:var(--accent);color:#06090E;font-weight:500;'
+        : 'background:var(--bg-tertiary);border:1px solid var(--border-subtle);color:var(--text-primary);'}`;
+
+    bubble.textContent = m.text;
+
+    const timestamp = document.createElement('span');
+    timestamp.className = 'mono';
+    timestamp.style.cssText =
+      'font-size:9.5px;color:var(--text-muted);margin-top:3px;';
+    timestamp.textContent = `${isUser ? 'YOU' : 'NORTH'} • ${m.time}`;
+
+    wrapper.append(bubble, timestamp);
+    stream.appendChild(wrapper);
+  });
+
+  stream.scrollTop = stream.scrollHeight;
+}
+
+let northConversationId =
+  'north-' + Date.now().toString(36);
+
+async function sendUserDirective(text) {
+  if (!text || !text.trim()) return;
+
+  const message = text.trim();
+
+  NorthState.messages.push({
+    sender: 'user',
+    text: message,
+    time: nowHHMM()
+  });
+
+  renderChat();
+
+  const parsed = ControlCore.parseDirective(message);
+
+  // Only recognised local commands go through Control Core.
+  if (parsed.intent !== 'COGNITIVE_REPLY') {
+    const reply = ControlCore.execute(parsed);
+
+    NorthState.messages.push({
+      sender: 'north',
+      text: reply,
+      time: nowHHMM()
+    });
+
+    renderChat();
+    return;
+  }
+
+  // Natural-language messages go to the real AI backend.
+  const loadingMessage = {
+    sender: 'north',
+    text: 'NORTH is processing your request...',
+    time: nowHHMM()
+  };
+
+  NorthState.messages.push(loadingMessage);
+  renderChat();
+
+  try {
+    const result = await NorthAPI.chat(
+      message,
+      northConversationId
+    );
+
+    loadingMessage.text =
+      `${result.reply}\n\n[${result.provider}${result.offline ? ' • Offline' : ' • Online'}]`;
+
+  } catch (error) {
+    loadingMessage.text =
+      `Connection error: ${error.message}\n\nCheck that the NORTH backend is running.`;
+  }
+
+  loadingMessage.time = nowHHMM();
+  renderChat();
+}
+
+function clearChat() {
+  NorthState.messages = [{
+    sender: 'north',
+    text: 'Conversation buffer reset. Control Core standing by.',
+    time: nowHHMM()
+  }];
+
+  northConversationId = 'north-' + Date.now().toString(36);
+  renderChat();
+}
+  if (!text || !text.trim()) return;
       NorthState.messages.push({ sender: 'user', text, time: nowHHMM() });
       const parsed = ControlCore.parseDirective(text);
       const reply = ControlCore.execute(parsed);
@@ -1676,4 +1779,4 @@
 
       renderApp();
     });
-  
+
