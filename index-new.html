@@ -1572,10 +1572,10 @@
       const escaped = escapeHTML(value);
       const inline = text => text
         .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded surface-elevated font-mono-tech text-[0.92em]">$1</code>')
-        .replace(/**([^*]+)**/g, '<strong>$1</strong>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/__([^_]+)__/g, '<strong>$1</strong>')
         .replace(/~~([^~]+)~~/g, '<del>$1</del>')
-        .replace(/(^|[^*])*([^*\n]+)*(?!*)/g, '$1<em>$2</em>')
+        .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
         .replace(/(^|[^_])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
 
       const lines = escaped.split(/\r?\n/);
