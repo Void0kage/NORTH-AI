@@ -1,8 +1,12 @@
 from __future__ import annotations
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = BACKEND_DIR.parent
+load_dotenv(BACKEND_DIR / ".env")
+
 DATA_DIR = Path(os.getenv("NORTH_DATA_DIR", ROOT_DIR / "data"))
 DATABASE_PATH = Path(os.getenv("NORTH_DATABASE_PATH", DATA_DIR / "north.db"))
 API_PREFIX = "/api"
