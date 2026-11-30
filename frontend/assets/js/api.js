@@ -66,8 +66,13 @@
       }
       return response.json();
     },
-    chat: (message, conversationId) => request("/chat", {
-      method: "POST", body: JSON.stringify({ message, conversation_id: conversationId || null })
+    chat: (message, conversationId, history, offlineMode) => request("/chat", {
+      method: "POST", body: JSON.stringify({
+        message,
+        conversation_id: conversationId || null,
+        history: Array.isArray(history) ? history : [],
+        offline_mode: Boolean(offlineMode)
+      })
     }),
     getSettings: () => request("/settings"),
     updateSettings: (settings) => request("/settings", {
