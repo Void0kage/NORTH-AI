@@ -1835,38 +1835,152 @@
     let northConversationId = 'north-' + Date.now().toString(36);
     let conversationStorageError = '';
 
+    function renderMessageMarkdown(value) {
+      const source = String(value || '').replace(/\r/g, '');
+      return source.split(/```/).map((part, index) => {
+        if (index % 2 === 1) {
+          const code = part.replace(/^[a-zA-Z0-9_-]+\n/, '');
+          return '<pre class="message-code"><code>' + escapeHtml(code.replace(/\n$/, '')) + '</code></pre>';
+        }
+        return part.split(/\n{2,}/).map(block => {
+          const lines = block.split('\n');
+          const inline = line => escapeHtml(line)
+            .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+          if (lines.every(line => /^\s*[-*]\s+/.test(line))) {
+            return '<ul>' + lines.map(line => '<li>' + inline(line.replace(/^\s*[-*]\s+/, '')) + '</li>').join('') + '</ul>';
+          }
+          if (/^#{1,3}\s+/.test(lines[0])) {
+            const heading = lines.shift().replace(/^#{1,3}\s+/, '');
+            return '<h4>' + inline(heading) + '</h4>' + (lines.length ? '<p>' + lines.map(inline).join('<br>') + '</p>' : '');
+          }
+          return '<p>' + lines.map(inline).join('<br>') + '</p>';
+        }).join('');
+      }).join('');
+    }
+
+    async function copyNorthMessage(messageText, statusNode) {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard access is unavailable in this browser.');
+        await navigator.clipboard.writeText(String(messageText || ''));
+        if (statusNode) statusNode.textContent = 'Copied.';
+      } catch (error) {
+        if (statusNode) statusNode.textContent = 'Copy is unavailable. Select the message text to copy it.';
+      }
+    }
+
+    async function shareNorthMessage(messageText, statusNode) {
+      const text = String(messageText || '');
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'NORTH AI response', text });
+          if (statusNode) statusNode.textContent = 'Shared.';
+        } else {
+          await copyNorthMessage(text, statusNode);
+          if (statusNode && statusNode.textContent === 'Copied.') statusNode.textContent = 'Sharing is unavailable. Text copied instead.';
+        }
+      } catch (error) {
+        if (error && error.name !== 'AbortError' && statusNode) statusNode.textContent = 'Could not open the share sheet.';
+      }
+    }
+
     function renderChat() {
       const stream = document.getElementById('chatStream');
       if (!stream) return;
 
-      NorthState.voiceAudioUrls.forEach(URL.revokeObjectURL);
+      NorthState.voiceAudioUrls.forEach(url => URL.revokeObjectURL(url));
       NorthState.voiceAudioUrls = [];
       stream.replaceChildren();
+
       NorthState.messages.forEach(message => {
         const isUser = message.sender === 'user';
         const wrapper = document.createElement('div');
-        wrapper.style.cssText = `display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};`;
+        wrapper.className = 'north-message ' + (isUser ? 'north-message-user' : 'north-message-assistant');
 
         const bubble = document.createElement('div');
-        bubble.style.cssText = `max-width:88%;padding:8px 11px;border-radius:8px;font-size:calc(0.78rem * var(--font-scale, 1));line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;${isUser
-          ? 'background:var(--accent);color:#06090E;font-weight:500;'
-          : 'background:var(--bg-tertiary);border:1px solid var(--border-subtle);color:var(--text-primary);'}`;
-        bubble.textContent = message.text;
+        bubble.className = 'north-message-bubble';
+        bubble.innerHTML = renderMessageMarkdown(message.text);
 
         const timestamp = document.createElement('span');
-        timestamp.className = 'mono';
-        timestamp.style.cssText = 'font-size:9.5px;color:var(--text-muted);margin-top:3px;';
-        timestamp.textContent = `${isUser ? 'YOU' : 'NORTH'} • ${message.time}`;
+        timestamp.className = 'north-message-meta mono';
+        timestamp.textContent = (isUser ? 'YOU' : 'NORTH') + ' · ' + (message.time || '');
+
         wrapper.append(bubble, timestamp);
+
+        if (!isUser) {
+          const details = document.createElement('div');
+          details.className = 'north-message-meta north-message-provider';
+          if (message.provider) {
+            details.textContent = message.provider.toUpperCase() + (message.offline ? ' · OFFLINE RULES' : ' · ONLINE');
+            wrapper.appendChild(details);
+          }
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'north-message-actions';
+        const status = document.createElement('span');
+        status.className = 'message-action-status';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+
+        const copyButton = document.createElement('button');
+        copyButton.type = 'button';
+        copyButton.className = 'message-action';
+        copyButton.textContent = 'Copy';
+        copyButton.addEventListener('click', () => copyNorthMessage(message.text, status));
+
+        const shareButton = document.createElement('button');
+        shareButton.type = 'button';
+        shareButton.className = 'message-action';
+        shareButton.textContent = 'Share';
+        shareButton.addEventListener('click', () => shareNorthMessage(message.text, status));
+
+        const moreButton = document.createElement('button');
+        moreButton.type = 'button';
+        moreButton.className = 'message-action message-more-button';
+        moreButton.textContent = '···';
+        moreButton.setAttribute('aria-label', 'More message actions');
+        moreButton.setAttribute('aria-expanded', 'false');
+
+        const menu = document.createElement('div');
+        menu.className = 'message-more-menu';
+        menu.hidden = true;
+        const menuCopy = document.createElement('button');
+        menuCopy.type = 'button';
+        menuCopy.textContent = 'Copy message';
+        menuCopy.addEventListener('click', () => {
+          copyNorthMessage(message.text, status);
+          menu.hidden = true;
+          moreButton.setAttribute('aria-expanded', 'false');
+        });
+        const menuShare = document.createElement('button');
+        menuShare.type = 'button';
+        menuShare.textContent = 'Share message';
+        menuShare.addEventListener('click', () => {
+          shareNorthMessage(message.text, status);
+          menu.hidden = true;
+          moreButton.setAttribute('aria-expanded', 'false');
+        });
+        menu.append(menuCopy, menuShare);
         if (!isUser) {
           const voiceButton = document.createElement('button');
-          voiceButton.className = 'btn voice-message-button';
           voiceButton.type = 'button';
-          voiceButton.textContent = '♫ Create voice audio';
-          voiceButton.setAttribute('aria-label', 'Create and download voice audio for this reply');
-          voiceButton.addEventListener('click', () => generateVoiceAudio(message.text, voiceButton));
-          wrapper.appendChild(voiceButton);
+          voiceButton.textContent = 'Create voice audio';
+          voiceButton.addEventListener('click', () => {
+            menu.hidden = true;
+            moreButton.setAttribute('aria-expanded', 'false');
+            generateVoiceAudio(message.text, voiceButton);
+          });
+          menu.appendChild(voiceButton);
         }
+        moreButton.addEventListener('click', () => {
+          menu.hidden = !menu.hidden;
+          moreButton.setAttribute('aria-expanded', String(!menu.hidden));
+        });
+
+        actions.append(copyButton, shareButton, moreButton, menu, status);
+        wrapper.appendChild(actions);
         stream.appendChild(wrapper);
       });
 
