@@ -169,6 +169,7 @@
     };
 
     let currentUser = null;
+    let offlineGuestMode = false;
     let workspaceStorageError = '';
     let workspaceSyncTimer = 0;
     let conversationSyncTimer = 0;
@@ -185,11 +186,12 @@
     }
 
     function userStorageKey(key) {
-      return currentUser ? `${key}:${currentUser.id}` : key;
+      if (currentUser) return `${key}:${currentUser.id}`;
+      return offlineGuestMode ? `${key}:offline-guest` : key;
     }
 
     function persistWorkspaceState() {
-      if (!currentUser) return;
+      if (!currentUser && !offlineGuestMode) return;
       const payload = {
         files: NorthState.files,
         memories: NorthState.memories,
@@ -204,6 +206,10 @@
         console.error(workspaceStorageError, error);
         setWorkspaceSyncMessage(workspaceStorageError);
       }
+      if (offlineGuestMode) {
+        setWorkspaceSyncMessage('Saved on this device only. Sign in when the backend is available to sync.');
+        return;
+      }
       window.clearTimeout(workspaceSyncTimer);
       setWorkspaceSyncMessage('Syncing your private workspace…');
       workspaceSyncTimer = window.setTimeout(() => {
@@ -216,7 +222,7 @@
     }
 
     function restoreWorkspaceState(remotePayload) {
-      if (!currentUser) return;
+      if (!currentUser && !offlineGuestMode) return;
       try {
         const saved = remotePayload && Object.keys(remotePayload).length
           ? remotePayload
@@ -1915,7 +1921,8 @@
 
         const bubble = document.createElement('div');
         bubble.className = 'north-message-bubble';
-        bubble.innerHTML = renderMessageMarkdown(message.text);
+        const cleanText = String(message.text || '').replace(/\n\n\[[^\]]+\]$/, '');
+        bubble.innerHTML = renderMessageMarkdown(cleanText);
 
         const timestamp = document.createElement('span');
         timestamp.className = 'north-message-meta mono';
@@ -2029,6 +2036,10 @@
           .slice(0, MAX_SAVED_CONVERSATIONS);
         localStorage.setItem(userStorageKey(CHAT_HISTORY_KEY), JSON.stringify(updated));
         conversationStorageError = '';
+        if (offlineGuestMode) {
+          setConversationSyncMessage('Conversation saved on this device only. It is not synced to an account.');
+          return;
+        }
         window.clearTimeout(conversationSyncTimer);
         setConversationSyncMessage('Syncing conversation history…');
         conversationSyncTimer = window.setTimeout(() => {
@@ -2139,7 +2150,7 @@
 
       try {
         const history = NorthState.messages
-          .filter(item => item !== loadingMessage)
+          .slice(0, -2)
           .slice(-16)
           .map(item => ({
             role: item.sender === 'user' ? 'user' : 'assistant',
@@ -2238,13 +2249,14 @@
     async function restoreUiSettings() {
       try {
         const localSettings = JSON.parse(localStorage.getItem(userStorageKey('north-ui-settings-v1')) || '{}');
-        const remoteSettings = await NorthAPI.getSettings();
+        const remoteSettings = offlineGuestMode ? {} : await NorthAPI.getSettings();
         const settings = {
           ...localSettings,
           ...remoteSettings,
           fontScale: remoteSettings.font_scale ?? localSettings.fontScale,
           fontFamily: remoteSettings.font_family ?? localSettings.fontFamily,
-          voiceName: remoteSettings.voice_name ?? localSettings.voiceName
+          voiceName: remoteSettings.voice_name ?? localSettings.voiceName,
+          offlineMode: remoteSettings.offline_mode ?? localSettings.offlineMode
         };
         if (['dark', 'obsidian', 'light'].includes(settings.theme)) {
           NorthState.config.theme = settings.theme;
@@ -2275,6 +2287,7 @@
         if (['hannah', 'troy', 'austin'].includes(settings.voiceName)) {
           NorthState.config.voiceName = settings.voiceName;
         }
+        NorthState.config.offlineMode = Boolean(settings.offlineMode || offlineGuestMode);
       } catch (error) {
         const status = document.getElementById('authStatus');
         if (status) status.textContent = `Could not load your account settings: ${error.message}`;
@@ -2356,6 +2369,45 @@
     /* ==========================================================================
        8. EVENT BINDINGS & INITIALIZATION
        ========================================================================== */
+    function activateOfflineGuestMode(error) {
+      offlineGuestMode = true;
+      currentUser = null;
+      NorthState.config.offlineMode = true;
+      NorthState.messages = [{
+        sender: 'north',
+        text: 'NORTH is running in offline guest mode. Your guest workspace is stored only on this device and is separate from your signed-in account. Built-in commands and basic local rules are available; cloud AI and account sync are unavailable.',
+        time: nowHHMM(),
+        provider: 'local-rules',
+        offline: true
+      }];
+      try {
+        const savedSettings = JSON.parse(localStorage.getItem(userStorageKey('north-ui-settings-v1')) || '{}');
+        if (['dark', 'obsidian', 'light'].includes(savedSettings.theme)) {
+          NorthState.config.theme = savedSettings.theme;
+          document.documentElement.setAttribute('data-theme', savedSettings.theme);
+        }
+        restoreWorkspaceState(null);
+      } catch (storageError) {
+        console.warn('NORTH offline guest data could not be restored.', storageError);
+      }
+      const auth = document.getElementById('authScreen');
+      if (auth) auth.hidden = true;
+      const badge = document.getElementById('backendStatusBadge');
+      const label = document.getElementById('hdrModeText');
+      if (badge) {
+        badge.classList.remove('badge-ok');
+        badge.classList.add('badge-warn');
+        badge.title = 'Backend unavailable. Offline guest mode is active.';
+      }
+      if (label) label.textContent = 'OFFLINE GUEST';
+      const account = document.getElementById('accountEmail');
+      if (account) account.textContent = 'Offline guest';
+      const role = document.getElementById('accountRole');
+      if (role) role.textContent = 'Local only';
+      renderApp();
+      console.warn('NORTH entered offline guest mode:', error);
+    }
+
     function showAuthScreen(message, setupAvailable) {
       document.getElementById('authScreen').hidden = false;
       document.getElementById('authStatus').textContent = message;
@@ -2365,6 +2417,7 @@
     }
 
     async function activateUserSession(user) {
+      offlineGuestMode = false;
       currentUser = user;
       document.getElementById('accountEmail').textContent = user.email;
       document.getElementById('accountRole').textContent = user.role === 'admin' ? 'Administrator' : 'User';
@@ -2610,7 +2663,7 @@
           );
         }
       } catch (error) {
-        showAuthScreen(`NORTH API is unavailable: ${error.message}. Start the backend and try again.`, false);
+        activateOfflineGuestMode(error);
       }
     });
 
