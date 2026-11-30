@@ -220,6 +220,10 @@
         <span id="headerModelBadge" class="text-sub">north-core-v2</span>
       </div>
 
+      <button id="quickModeBtn" class="p-2 north-btn hover:bg-accent-soft text-sub hover:text-main" title="Toggle Hybrid / Offline Mode" aria-label="Toggle Hybrid or Offline mode">
+        <i data-lucide="wifi" class="w-4 h-4"></i>
+      </button>
+
       <button id="quickThemeBtn" class="p-2 north-btn hover:bg-accent-soft text-sub hover:text-main" title="Toggle Dark / Light Mode">
         <i data-lucide="sun-moon" class="w-4 h-4"></i>
       </button>
@@ -791,6 +795,14 @@
         const text = rawInput.trim();
         const lower = text.toLowerCase();
 
+        // Network mode commands
+        if (lower.includes('offline mode') || lower.includes('go offline') || lower.includes('work offline')) {
+          return { intent: 'UPDATE_SETTING', target: 'offlineMode', payload: { value: true } };
+        }
+        if (lower.includes('hybrid mode') || lower.includes('online mode') || lower.includes('go online')) {
+          return { intent: 'UPDATE_SETTING', target: 'offlineMode', payload: { value: false } };
+        }
+
         // Theme commands
         if (lower.includes('light mode') || lower.includes('light theme')) {
           return { intent: 'UPDATE_SETTING', target: 'theme', payload: { value: 'light' }, reply: 'Appearance updated to Light Mode immediately.' };
@@ -894,6 +906,11 @@
         } else if (command.intent === 'UPDATE_SETTING') {
           if (command.target === 'theme') {
             applyTheme(command.payload.value);
+          } else if (command.target === 'offlineMode') {
+            NorthState.config.offlineMode = Boolean(command.payload.value);
+            try {
+              localStorage.setItem('north-offline-mode', NorthState.config.offlineMode ? 'true' : 'false');
+            } catch (error) {}
           }
         } else if (command.intent === 'MANAGE_RESOURCE') {
           if (command.target === 'libraries.create') {
@@ -1236,7 +1253,7 @@
                 <div class="font-medium">Force Offline Local Mode</div>
                 <div class="text-sub">Route all inference strictly to on-device NPU.</div>
               </div>
-              <button onclick="NorthState.config.offlineMode = !NorthState.config.offlineMode; renderApp();" class="px-3 py-1.5 north-btn border ${NorthState.config.offlineMode ? 'north-btn-accent border-transparent' : 'surface-tertiary border-theme'}">
+              <button onclick="toggleOfflineMode()" class="px-3 py-1.5 north-btn border ${NorthState.config.offlineMode ? 'north-btn-accent border-transparent' : 'surface-tertiary border-theme'}">
                 ${NorthState.config.offlineMode ? 'OFFLINE ACTIVE' : 'HYBRID CLOUD+LOCAL'}
               </button>
             </div>
@@ -1519,6 +1536,13 @@
 
       // Update header indicators
       document.getElementById('headerModeLabel').textContent = NorthState.config.offlineMode ? 'OFFLINE' : 'HYBRID';
+      const modeButton = document.getElementById('quickModeBtn');
+      if (modeButton) {
+        modeButton.innerHTML = NorthState.config.offlineMode
+          ? '<i data-lucide="wifi-off" class="w-4 h-4"></i>'
+          : '<i data-lucide="wifi" class="w-4 h-4"></i>';
+        modeButton.title = NorthState.config.offlineMode ? 'Switch to Hybrid Online Mode' : 'Switch to Offline Mode';
+      }
       document.getElementById('headerModelBadge').textContent = NorthState.config.activeModel;
 
       // Render active main view
@@ -1646,12 +1670,38 @@
               ${content}
             </div>
             ${!isUser ? `
-              <div class="flex gap-2 mt-2 text-xs">
-                <button onclick="rateNorthMessage(${index}, 'like')" class="nav-item px-2 py-1 rounded" title="Helpful" aria-label="Helpful">
-                  <i data-lucide="thumbs-up" class="w-3.5 h-3.5 inline"></i>
+              <div class="flex flex-wrap items-center gap-1.5 mt-2 text-xs">
+                <button onclick="copyNorthMessage(${index})" class="nav-item px-2 py-1.5 rounded" title="Copy response" aria-label="Copy response">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
                 </button>
-                <button onclick="rateNorthMessage(${index}, 'dislike')" class="nav-item px-2 py-1 rounded" title="Not helpful" aria-label="Not helpful">
-                  <i data-lucide="thumbs-down" class="w-3.5 h-3.5 inline"></i>
+                <button onclick="readNorthMessage(${index})" class="nav-item px-2 py-1.5 rounded" title="Read aloud" aria-label="Read aloud">
+                  <i data-lucide="volume-2" class="w-4 h-4"></i>
+                </button>
+                <button onclick="shareNorthMessage(${index})" class="nav-item px-2 py-1.5 rounded" title="Share response" aria-label="Share response">
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                </button>
+                <button onclick="toggleMessageMenu(${index})" class="nav-item px-2 py-1.5 rounded" title="More actions" aria-label="More actions">
+                  <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                </button>
+                <button onclick="rateNorthMessage(${index}, 'like')" class="nav-item px-2 py-1.5 rounded" title="Helpful" aria-label="Helpful">
+                  <i data-lucide="thumbs-up" class="w-4 h-4"></i>
+                </button>
+                <button onclick="rateNorthMessage(${index}, 'dislike')" class="nav-item px-2 py-1.5 rounded" title="Not helpful" aria-label="Not helpful">
+                  <i data-lucide="thumbs-down" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div id="messageMenu-${index}" class="hidden mt-1 ml-1 w-52 surface-secondary border border-theme-strong rounded-lg shadow-xl p-1">
+                <button onclick="regenerateNorthMessage(${index})" class="w-full flex items-center gap-2 px-3 py-2 text-left text-xs text-main hover:bg-accent-soft rounded">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Regenerate response
+                </button>
+                <button onclick="verifyNorthMessage(${index})" class="w-full flex items-center gap-2 px-3 py-2 text-left text-xs text-main hover:bg-accent-soft rounded">
+                  <i data-lucide="search" class="w-3.5 h-3.5"></i> Verify with web search
+                </button>
+                <button onclick="copyNorthMessage(${index}); toggleMessageMenu(${index})" class="w-full flex items-center gap-2 px-3 py-2 text-left text-xs text-main hover:bg-accent-soft rounded">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Copy as plain text
+                </button>
+                <button onclick="rateNorthMessage(${index}, 'dislike'); toggleMessageMenu(${index})" class="w-full flex items-center gap-2 px-3 py-2 text-left text-xs text-main hover:bg-accent-soft rounded">
+                  <i data-lucide="flag" class="w-3.5 h-3.5"></i> Report response
                 </button>
               </div>
             ` : ''}
@@ -1680,6 +1730,17 @@
         NorthState.messages.push({
           sender: 'north',
           text: reply,
+          time: new Date().toTimeString().slice(0, 5)
+        });
+        renderApp();
+        return;
+      }
+
+      // Offline mode never sends ordinary questions to the cloud backend.
+      if (NorthState.config.offlineMode) {
+        NorthState.messages.push({
+          sender: 'north',
+          text: 'Offline mode is active. Local navigation and built-in controls are available, but a local language model is not connected yet, so I cannot answer general AI questions without the online backend.',
           time: new Date().toTimeString().slice(0, 5)
         });
         renderApp();
@@ -1716,6 +1777,41 @@
       renderChatMessages();
     }
 
+
+    function toggleMessageMenu(index) {
+      const menu = document.getElementById(`messageMenu-${index}`);
+      if (!menu) return;
+      document.querySelectorAll('[id^="messageMenu-"]').forEach(item => {
+        if (item !== menu) item.classList.add('hidden');
+      });
+      menu.classList.toggle('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function regenerateNorthMessage(index) {
+      const message = NorthState.messages[index];
+      if (!message) return;
+      let userIndex = index - 1;
+      while (userIndex >= 0 && NorthState.messages[userIndex].sender !== 'user') userIndex--;
+      if (userIndex < 0) {
+        showToast('No original question found for this response');
+        return;
+      }
+      const originalPrompt = NorthState.messages[userIndex].text;
+      NorthState.messages.splice(userIndex, index - userIndex + 1);
+      renderChatMessages();
+      submitCommand(originalPrompt);
+    }
+
+    function verifyNorthMessage(index) {
+      const message = NorthState.messages[index];
+      if (!message) return;
+      const query = String(message.text).replace(/\s+/g, ' ').slice(0, 500);
+      const url = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+      window.open(url, '_blank', 'noopener');
+      toggleMessageMenu(index);
+      showToast('Opened a web search. Check independent sources before relying on the answer.');
+    }
 
     async function copyNorthMessage(index) {
       const message = NorthState.messages[index];
@@ -1776,6 +1872,17 @@
       message.feedback = rating;
       showToast(rating === 'like' ? 'Thanks for the feedback' : 'Feedback recorded');
       renderChatMessages();
+    }
+
+    function toggleOfflineMode() {
+      NorthState.config.offlineMode = !NorthState.config.offlineMode;
+      try {
+        localStorage.setItem('north-offline-mode', NorthState.config.offlineMode ? 'true' : 'false');
+      } catch (error) {}
+      renderApp();
+      showToast(NorthState.config.offlineMode
+        ? 'Offline mode enabled. Cloud requests are paused.'
+        : 'Hybrid mode enabled. Online AI requests are available.');
     }
 
     function togglePermission(id) {
@@ -1901,6 +2008,14 @@
           input.value = '';
         }
       });
+
+      // Restore the user's saved network mode preference.
+      try {
+        NorthState.config.offlineMode = localStorage.getItem('north-offline-mode') === 'true';
+      } catch (error) {}
+
+      // Hybrid / Offline quick toggle
+      document.getElementById('quickModeBtn').addEventListener('click', toggleOfflineMode);
 
       // Theme quick toggle
       document.getElementById('quickThemeBtn').addEventListener('click', () => {
