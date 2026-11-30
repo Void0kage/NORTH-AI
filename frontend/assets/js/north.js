@@ -1578,6 +1578,21 @@
             </div>
           </div>
         `;
+      } else if (tab === 'intelligence') {
+        detailHtml = `
+          <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.3 Intelligence Routing</h3>
+          <div class="offline-mode-setting">
+            <div>
+              <strong>Offline rules mode</strong>
+              <p>When enabled, NORTH bypasses cloud AI and uses built-in local rules. This is not a downloaded local language model; advanced reasoning requires the online provider.</p>
+            </div>
+            <label class="offline-toggle">
+              <input type="checkbox" ${NorthState.config.offlineMode ? 'checked' : ''} onchange="setOfflineMode(this.checked)">
+              <span>${NorthState.config.offlineMode ? 'ON' : 'OFF'}</span>
+            </label>
+          </div>
+          <p class="voice-status" role="status">Current route: ${NorthState.config.offlineMode ? 'Local rules only' : 'Cloud provider with offline fallback'}.</p>
+        `;
       } else if (tab === 'voice') {
         detailHtml = `
           <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.6 Voice Output</h3>
@@ -2101,7 +2116,7 @@
       const parsed = ControlCore.parseDirective(message);
       if (parsed.intent !== 'COGNITIVE_REPLY') {
         const reply = ControlCore.execute(parsed);
-        NorthState.messages.push({ sender: 'north', text: reply, time: nowHHMM() });
+        NorthState.messages.push({ sender: 'north', text: reply, time: nowHHMM(), provider: 'control-core', offline: true });
         saveCurrentConversation();
         renderChat();
         return;
@@ -2112,16 +2127,52 @@
       saveCurrentConversation();
       renderChat();
 
+      if (NorthState.config.offlineMode) {
+        loadingMessage.text = localOfflineReply(message);
+        loadingMessage.provider = 'local-rules';
+        loadingMessage.offline = true;
+        loadingMessage.time = nowHHMM();
+        saveCurrentConversation();
+        renderChat();
+        return;
+      }
+
       try {
-        const result = await NorthAPI.chat(message, northConversationId);
-        loadingMessage.text = `${result.reply}\n\n[${result.provider}${result.offline ? ' • Offline' : ' • Online'}]`;
+        const history = NorthState.messages
+          .filter(item => item !== loadingMessage)
+          .slice(-16)
+          .map(item => ({
+            role: item.sender === 'user' ? 'user' : 'assistant',
+            content: String(item.text || '').slice(0, 12000)
+          }));
+        const result = await NorthAPI.chat(message, northConversationId, history, false);
+        loadingMessage.text = result.reply;
+        loadingMessage.provider = result.provider;
+        loadingMessage.offline = Boolean(result.offline);
       } catch (error) {
-        loadingMessage.text = `Connection error: ${error.message}\n\nCheck that the NORTH backend is running.`;
+        loadingMessage.text = 'The NORTH backend is unavailable. ' + localOfflineReply(message);
+        loadingMessage.provider = 'local-rules';
+        loadingMessage.offline = true;
       }
 
       loadingMessage.time = nowHHMM();
       saveCurrentConversation();
       renderChat();
+    }
+
+    function localOfflineReply(message) {
+      const text = String(message || '').trim().toLowerCase();
+      if (/^(hi|hello|hey)\b/.test(text)) return 'NORTH local mode is ready. I can handle basic built-in commands, but advanced AI reasoning is unavailable offline.';
+      if (text.includes('what can you do') || text === 'help') return 'In offline rules mode, NORTH can handle built-in navigation, theme commands, and basic guidance. Cloud reasoning and a downloaded local model are not available.';
+      if (text.includes('time')) return 'Your device time is ' + new Date().toLocaleTimeString() + '.';
+      if (text.includes('date')) return 'Today on this device is ' + new Date().toLocaleDateString() + '.';
+      return 'I received your message, but NORTH is in local rules mode. This mode does not use cloud AI and cannot provide full conversational reasoning. Switch Offline rules mode off when the backend and cloud provider are available.';
+    }
+
+    function setOfflineMode(enabled) {
+      NorthState.config.offlineMode = Boolean(enabled);
+      persistUiSettings();
+      renderApp();
     }
 
     function clearChat() {
@@ -2160,7 +2211,8 @@
         accent: NorthState.config.accent,
         fontScale: NorthState.config.fontScale,
         fontFamily: NorthState.config.fontFamily,
-        voiceName: NorthState.config.voiceName
+        voiceName: NorthState.config.voiceName,
+        offlineMode: NorthState.config.offlineMode
       };
       try {
         localStorage.setItem(userStorageKey('north-ui-settings-v1'), JSON.stringify(settings));
@@ -2173,7 +2225,8 @@
           accent: settings.accent,
           font_scale: settings.fontScale,
           font_family: settings.fontFamily,
-          voice_name: settings.voiceName
+          voice_name: settings.voiceName,
+          offline_mode: settings.offlineMode
         }).catch(error => {
           const status = document.getElementById('appearanceStatus');
           if (status) status.textContent = `Saved locally; account sync failed: ${error.message}`;
