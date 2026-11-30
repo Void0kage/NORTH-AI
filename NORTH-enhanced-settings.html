@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NORTH - Futuristic AI Interface</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Orbitron & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#050714',
+                        cardBg: 'rgba(13, 16, 38, 0.75)',
+                        neonCyan: '#00f0ff',
+                        neonPurple: '#8a2be2',
+                        neonPink: '#ff007f',
+                    },
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'neon-glow': '0 0 20px rgba(0, 240, 255, 0.4), 0 0 40px rgba(138, 43, 226, 0.2)',
+                        'cyan-glow': '0 0 15px rgba(0, 240, 255, 0.6)',
+                        'purple-glow': '0 0 15px rgba(138, 43, 226, 0.6)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Neon Borders & Effects */
+        .neon-border-box {
+            position: relative;
+            background: rgba(10, 13, 30, 0.85);
+            backdrop-filter: blur(16px);
+            border-radius: 1.25rem;
+        }
+        .neon-border-box::before {
+            content: '';
+            position: absolute;
+            inset: -1.5px;
+            border-radius: 1.35rem;
+            padding: 1.5px;
+            background: linear-gradient(135deg, #00f0ff, var(--north-accent, #8a2be2), #ff007f);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+        }
+
+        .neon-glow-text {
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.7), 0 0 20px rgba(138, 43, 226, 0.5);
+        }
+
+        /* Animated 3D Cyber Cube Logo */
+        .cube-wrapper {
+            perspective: 800px;
+        }
+        .cube {
+            width: 70px;
+            height: 70px;
+            position: relative;
+            transform-style: preserve-3d;
+            animation: rotateCube 12s infinite linear;
+        }
+        @keyframes rotateCube {
+            0% { transform: rotateX(-20deg) rotateY(0deg); }
+            100% { transform: rotateX(-20deg) rotateY(360deg); }
+        }
+        .cube-face {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border: 2px solid #00f0ff;
+            box-shadow: inset 0 0 15px rgba(0, 240, 255, 0.3), 0 0 15px rgba(138, 43, 226, 0.5);
+            background: rgba(138, 43, 226, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cube-face-front  { transform: translateZ(35px); }
+        .cube-face-back   { transform: rotateY(180deg) translateZ(35px); }
+        .cube-face-right  { transform: rotateY(90deg) translateZ(35px); border-color: #8a2be2; }
+        .cube-face-left   { transform: rotateY(-90deg) translateZ(35px); border-color: #8a2be2; }
+        .cube-face-top    { transform: rotateX(90deg) translateZ(35px); border-color: #ff007f; }
+        .cube-face-bottom { transform: rotateX(-90deg) translateZ(35px); border-color: #ff007f; }
+
+        /* NORTH tesseract mark */
+        .tesseract-mark { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 7px rgba(138,43,226,.75)) drop-shadow(0 0 12px rgba(0,240,255,.45)); }
+        .tesseract-mark path, .tesseract-mark line { fill: none; stroke: url(#northGlow); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+        .tesseract-mark .inner { opacity: .88; stroke-width: 1.65; }
+        .brand-mark { width: 42px; height: 42px; flex: none; }
+        .hero-mark { width: 112px; height: 112px; }
+        .input-mark { width: 30px; height: 30px; }
+
+        /* Dedicated settings workspace */
+        #settingsView { width: 100%; max-width: 1040px; margin: auto; }
+        .settings-shell { display: grid; grid-template-columns: 220px minmax(0,1fr); min-height: 490px; overflow: hidden; }
+        .settings-nav { border-right: 1px solid rgba(148,163,184,.16); padding: 18px 12px; }
+        .settings-nav button { width: 100%; display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:12px; color:#94a3b8; text-align:left; font-size:13px; transition:.2s; }
+        .settings-nav button:hover { background:rgba(148,163,184,.09); color:white; }
+        .settings-nav button.active { color:white; background:linear-gradient(100deg,color-mix(in srgb, var(--north-accent, #8a2be2) 28%, transparent),rgba(0,240,255,.12)); border:1px solid color-mix(in srgb, var(--north-accent, #8a2be2) 58%, #00f0ff); box-shadow:0 0 18px color-mix(in srgb, var(--north-accent, #8a2be2) 20%, transparent); }
+        .settings-content { padding:24px; min-width:0; }
+        .setting-row { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:16px 0; border-bottom:1px solid rgba(148,163,184,.13); }
+        .setting-row:last-child { border-bottom:0; }
+        .setting-copy { min-width:0; }
+        .setting-copy strong { display:block; color:#f8fafc; font-size:13px; font-weight:600; }
+        .setting-copy span { display:block; color:#94a3b8; font-size:11px; margin-top:4px; line-height:1.5; }
+        .setting-select { color:#e2e8f0; background:rgba(15,23,42,.9); border:1px solid rgba(148,163,184,.25); border-radius:10px; padding:8px 11px; font-size:12px; outline:none; }
+        .setting-switch { width:42px; height:24px; border-radius:99px; background:#334155; position:relative; flex:none; transition:.2s; }
+        .setting-switch::after { content:''; position:absolute; width:18px; height:18px; top:3px; left:3px; border-radius:50%; background:white; transition:.2s; }
+        .setting-switch[aria-checked="true"] { background:linear-gradient(90deg,#8a2be2,#00cfff); }
+        .setting-switch[aria-checked="true"]::after { transform:translateX(18px); }
+        .theme-choice { border:1px solid rgba(148,163,184,.25); border-radius:12px; padding:12px; min-width:105px; text-align:center; color:#cbd5e1; font-size:12px; }
+        .theme-choice.active { border-color:#00dfff; box-shadow:0 0 14px rgba(0,240,255,.16); color:white; }
+        body[data-theme="light"] { background:#edf1ff; color:#172033; }
+        body[data-theme="light"] .neon-border-box { background:rgba(255,255,255,.88); }
+        body[data-theme="light"] main { background:rgba(247,249,255,.82); border-color:rgba(100,116,139,.25); }
+        body[data-theme="light"] #sidebar { background:rgba(246,248,255,.96); }
+        body[data-theme="light"] .text-white { color:#172033 !important; }
+        body[data-theme="light"] .text-slate-100, body[data-theme="light"] .text-slate-200 { color:#26334a !important; }
+        body[data-theme="light"] .text-slate-300, body[data-theme="light"] .text-slate-400 { color:#52617a !important; }
+        body[data-theme="light"] .bg-slate-950\/40, body[data-theme="light"] .bg-slate-900\/80,
+        body[data-theme="light"] .bg-slate-900\/60, body[data-theme="light"] .bg-slate-950\/90 { background:rgba(255,255,255,.82) !important; }
+        body[data-theme="light"] .border-slate-800, body[data-theme="light"] .border-slate-800\/60 { border-color:rgba(100,116,139,.22) !important; }
+        body[data-theme="light"] .setting-copy strong { color:#172033; }
+        body[data-theme="light"] .setting-select { background:white; color:#172033; }
+        body[data-theme="light"] .settings-nav button.active { color:#172033; }
+        body[data-theme="light"] .settings-nav button:hover { color:#172033; }
+        body[data-theme="light"] #userInput { color:#172033; }
+        body[data-theme="light"] #userInput::placeholder { color:#64748b; }
+        body[data-theme="light"] .setting-row { border-color:rgba(100,116,139,.18); }
+        body.compact-ui .setting-row { padding:10px 0; }
+        body.large-text { font-size:17px; }
+        .active-theme { color:#00eaff !important; background:rgba(0,240,255,.12) !important; border:1px solid rgba(0,240,255,.3) !important; box-shadow:0 0 12px rgba(0,240,255,.16); }
+        body[data-theme="light"] .active-theme { color:#075985 !important; }
+        body[data-theme="light"] #sidebar .nav-item.bg-gradient-to-r { color:#172033 !important; }
+        body[data-theme="light"] .neon-border-box::before { opacity:.72; }
+        body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+
+        @media (max-width: 640px) {
+            .settings-shell { grid-template-columns:1fr; min-height:0; }
+            .settings-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; border-right:0; border-bottom:1px solid rgba(148,163,184,.16); padding:12px; }
+            .settings-nav button { padding:10px 8px; font-size:11px; }
+            .settings-content { padding:17px; }
+            .setting-row { align-items:flex-start; }
+            .setting-row > :last-child { flex:none; }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(5, 7, 20, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 240, 255, 0.3);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 240, 255, 0.6);
+        }
+    </style>
+</head>
+<body class="bg-darkBg text-slate-100 font-sans h-full overflow-hidden flex flex-col antialiased selection:bg-neonCyan selection:text-black">
+
+    <!-- Background Grid & Glow FX -->
+    <div class="fixed inset-0 pointer-events-none opacity-20 bg-[linear-gradient(to_right,#1f293d_1px,transparent_1px),linear-gradient(to_bottom,#1f293d_1px,transparent_1px)] bg-[size:4rem_4rem]"></div>
+    <div class="fixed -top-40 -left-40 w-96 h-96 bg-neonPurple/30 blur-[120px] rounded-full pointer-events-none"></div>
+    <div class="fixed -bottom-40 -right-40 w-96 h-96 bg-neonCyan/20 blur-[140px] rounded-full pointer-events-none"></div>
+
+    <div class="relative flex h-full w-full p-2 sm:p-4 gap-4 z-10">
+
+        <!-- Mobile Drawer Backdrop -->
+        <div id="mobileBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden md:hidden"></div>
+
+        <!-- LEFT SIDEBAR -->
+        <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-64 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col justify-between neon-border-box p-4 h-full">
+            <div>
+                <!-- Logo & Brand Header -->
+                <div class="flex items-center gap-3 px-2 py-3 mb-6 border-b border-slate-800/80">
+                    <div class="brand-mark"><svg class="tesseract-mark" viewBox="0 0 100 100" aria-label="NORTH tesseract" role="img"><defs><linearGradient id="northGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e879ff"/><stop offset=".52" stop-color="#8a2be2"/><stop offset="1" stop-color="#00eaff"/></linearGradient></defs><path d="M50 5 91 28 91 72 50 95 9 72 9 28Z M50 5 50 50 9 28 M50 50 91 28 M50 50 50 95 M9 72 50 50 91 72"/><path class="inner" d="M50 23 75 37 75 64 50 78 25 64 25 37Z M50 23 50 50 25 37 M50 50 75 37 M50 50 50 78 M25 64 50 50 75 64 M9 28 25 37 M91 28 75 37 M9 72 25 64 M91 72 75 64"/></svg></div>
+                    <span class="font-orbitron text-2xl font-black tracking-wider text-white neon-glow-text">NORTH</span>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav class="space-y-2" id="navLinks">
+                    <button onclick="switchTab('home')" data-tab="home" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 bg-gradient-to-r from-neonCyan/20 to-neonPurple/30 text-white border border-neonCyan/50 shadow-cyan-glow">
+                        <i class="fa-solid fa-house text-neonCyan text-base"></i>
+                        <span>Home</span>
+                    </button>
+                    <button onclick="createNewChat()" data-tab="newchat" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 text-slate-400 hover:text-white hover:bg-slate-800/50">
+                        <i class="fa-solid fa-pen-to-square text-base"></i>
+                        <span>New Chat</span>
+                    </button>
+                    <button onclick="switchTab('library')" data-tab="library" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 text-slate-400 hover:text-white hover:bg-slate-800/50">
+                        <i class="fa-solid fa-book-open text-base"></i>
+                        <span>Library</span>
+                    </button>
+                    <button onclick="switchTab('code')" data-tab="code" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 text-slate-400 hover:text-white hover:bg-slate-800/50">
+                        <i class="fa-solid fa-code text-base"></i>
+                        <span>Code</span>
+                    </button>
+                    <button onclick="switchTab('kb')" data-tab="kb" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 text-slate-400 hover:text-white hover:bg-slate-800/50">
+                        <i class="fa-solid fa-database text-base"></i>
+                        <span>Knowledge Base</span>
+                    </button>
+                    <button onclick="switchTab('settings')" data-tab="settings" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 text-slate-400 hover:text-white hover:bg-slate-800/50">
+                        <i class="fa-solid fa-gear text-base"></i>
+                        <span>Settings</span>
+                    </button>
+                    <button onclick="switchTab('account')" data-tab="account" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 text-slate-400 hover:text-white hover:bg-slate-800/50">
+                        <i class="fa-solid fa-user text-base"></i>
+                        <span>Account</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Profile Widget -->
+            <div class="pt-4 border-t border-slate-800/80">
+                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 cursor-pointer transition">
+                    <div class="flex items-center gap-3">
+                        <div class="relative">
+                            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-neonCyan/50">
+                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border-2 border-darkBg rounded-full"></span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-xs font-semibold text-white leading-tight">Beloved Angaye</span>
+                            <span class="text-[10px] text-emerald-400 font-medium">Online</span>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-down text-slate-500 text-xs px-1"></i>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT CONTAINER -->
+        <main class="flex-1 flex flex-col h-full relative overflow-hidden rounded-2xl bg-slate-950/40 border border-slate-800/60 backdrop-blur-md">
+
+            <!-- Top Header Action Icons -->
+            <header class="flex items-center justify-between p-4 z-20">
+                <!-- Mobile Toggle Button -->
+                <button onclick="toggleSidebar()" class="md:hidden w-10 h-10 flex items-center justify-center rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+
+                <div></div> <!-- Spacer -->
+
+                <!-- Top Right Control Pills -->
+                <div class="flex items-center gap-2 sm:gap-3 bg-slate-900/80 p-1.5 rounded-full border border-slate-800 shadow-lg">
+                    <button id="lightThemeButton" title="Light theme" aria-label="Switch to light theme" onclick="setTheme('light')" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-amber-400 hover:bg-slate-800/60 transition">
+                        <i class="fa-regular fa-sun text-sm"></i>
+                    </button>
+                    <button id="darkThemeButton" title="Dark theme" aria-label="Switch to dark theme" onclick="setTheme('dark')" class="w-8 h-8 rounded-full flex items-center justify-center text-neonCyan bg-neonCyan/10 border border-neonCyan/30 shadow-cyan-glow transition">
+                        <i class="fa-solid fa-moon text-sm"></i>
+                    </button>
+                    <button title="Notifications" onclick="showToast('2 New Neural Updates')" class="relative w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/60 transition">
+                        <i class="fa-regular fa-bell text-sm"></i>
+                        <span class="absolute top-1 right-1 w-2 h-2 bg-neonPink rounded-full animate-ping"></span>
+                        <span class="absolute top-1 right-1 w-2 h-2 bg-neonPink rounded-full"></span>
+                    </button>
+                    <button title="Fullscreen" onclick="toggleFullScreen()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/60 transition">
+                        <i class="fa-solid fa-expand text-sm"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- TAB CONTENT AREA -->
+            <div id="tabContainer" class="flex-1 overflow-y-auto px-4 sm:px-8 pb-32 pt-2 flex flex-col justify-center">
+
+                <!-- HOME / HERO VIEW -->
+                <div id="homeView" class="flex flex-col items-center justify-center transition-all duration-300 my-auto">
+                    <!-- NORTH signature tesseract -->
+                    <div class="my-6 flex items-center justify-center">
+                        <svg class="tesseract-mark hero-mark" viewBox="0 0 100 100" role="img" aria-label="NORTH tesseract">
+                            <defs><linearGradient id="heroGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0abff"/><stop offset=".48" stop-color="#9b35ff"/><stop offset="1" stop-color="#00eaff"/></linearGradient></defs>
+                            <path style="stroke:url(#heroGlow);stroke-width:2.1" d="M50 4 92 27 92 73 50 96 8 73 8 27Z M50 4 50 50 8 27 M50 50 92 27 M50 50 50 96 M8 73 50 50 92 73"/>
+                            <path class="inner" style="stroke:url(#heroGlow)" d="M50 22 75 36 75 64 50 78 25 64 25 36Z M50 22 50 50 25 36 M50 50 75 36 M50 50 50 78 M25 64 50 50 75 64 M8 27 25 36 M92 27 75 36 M8 73 25 64 M92 73 75 64"/>
+                        </svg>
+                    </div>
+
+                    <!-- Glowing Brand Name -->
+                    <h1 class="font-orbitron text-4xl sm:text-6xl font-black tracking-widest text-white neon-glow-text mb-2 text-center">
+                        NORTH
+                    </h1>
+                    <p class="text-slate-400 text-xs sm:text-sm font-medium tracking-wide mb-8 text-center max-w-md">
+                        NEXT-GEN NEURAL INTELLIGENCE ARCHITECTURE
+                    </p>
+                </div>
+
+                <!-- ACTIVE CHAT CONVERSATION VIEW (Hidden by default) -->
+                <div id="chatView" class="hidden flex-col gap-4 max-w-3xl mx-auto w-full py-4">
+                    <!-- Default Initial AI Message -->
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-neonPurple/20 border border-neonPurple/50 flex items-center justify-center shrink-0 mt-1">
+                            <svg class="tesseract-mark" viewBox="0 0 100 100" aria-label="NORTH"><path d="M50 5 91 28 91 72 50 95 9 72 9 28Z M50 5 50 50 9 28 M50 50 91 28 M50 50 50 95 M9 72 50 50 91 72 M50 23 75 37 75 64 50 78 25 64 25 37Z M50 23 50 50 25 37 M50 50 75 37 M50 50 50 78 M25 64 50 50 75 64"/></svg>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl rounded-tl-none p-4 max-w-[85%] text-sm text-slate-200">
+                            Hello Beloved. NORTH Core v4.2 operational. How can I assist your neural stream today?
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dedicated NORTH settings workspace -->
+                <section id="settingsView" class="hidden">
+                    <div class="flex items-center justify-between gap-3 mb-5">
+                        <div>
+                            <p class="text-[10px] tracking-[.28em] text-neonCyan font-semibold mb-1">NORTH CONTROL CENTER</p>
+                            <h2 class="font-orbitron text-2xl sm:text-3xl font-bold text-white">Settings</h2>
+                            <p class="text-xs text-slate-400 mt-1">Shape your NORTH experience.</p>
+                        </div>
+                        <button onclick="closeSettings()" aria-label="Close settings" title="Close settings (Esc)" class="w-10 h-10 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:border-neonCyan transition"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="settings-shell neon-border-box">
+                        <nav class="settings-nav" aria-label="Settings sections">
+                            <button class="active" data-settings-section="appearance" onclick="showSettingsSection('appearance')"><i class="fa-solid fa-palette"></i> Appearance</button>
+                            <button data-settings-section="general" onclick="showSettingsSection('general')"><i class="fa-solid fa-sliders"></i> General</button>
+                            <button data-settings-section="chat" onclick="showSettingsSection('chat')"><i class="fa-regular fa-comments"></i> Chat</button>
+                            <button data-settings-section="accessibility" onclick="showSettingsSection('accessibility')"><i class="fa-solid fa-universal-access"></i> Accessibility</button>
+                            <button data-settings-section="privacy" onclick="showSettingsSection('privacy')"><i class="fa-solid fa-shield-halved"></i> Privacy</button>
+                        </nav>
+                        <div class="settings-content">
+                            <div id="settings-appearance" class="settings-section">
+                                <h3 class="text-white font-semibold text-base">Appearance</h3>
+                                <p class="text-slate-400 text-xs mt-1 mb-4">Choose the visual atmosphere of NORTH. Changes apply immediately.</p>
+                                <div class="setting-row">
+                                    <div class="setting-copy"><strong>Interface theme</strong><span>Switch between the midnight interface and a brighter workspace.</span></div>
+                                    <div class="flex gap-2">
+                                        <button id="settingDarkChoice" class="theme-choice active" onclick="setTheme('dark')"><i class="fa-solid fa-moon block mb-2 text-base"></i>Midnight</button>
+                                        <button id="settingLightChoice" class="theme-choice" onclick="setTheme('light')"><i class="fa-regular fa-sun block mb-2 text-base"></i>Light</button>
+                                    </div>
+                                </div>
+                                <div class="setting-row">
+                                    <div class="setting-copy"><strong>Accent colour</strong><span>Adjust the highlight colour used across controls and focus states.</span></div>
+                                    <select id="accentSelect" class="setting-select" onchange="setAccent(this.value)"><option value="violet">Violet / Cyan</option><option value="blue">Electric Blue</option><option value="magenta">Nebula Magenta</option></select>
+                                </div>
+                                <div class="setting-row">
+                                    <div class="setting-copy"><strong>Interface density</strong><span>Choose the spacing that feels most comfortable.</span></div>
+                                    <select id="densitySelect" class="setting-select" onchange="setDensity(this.value)"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select>
+                                </div>
+                            </div>
+                            <div id="settings-general" class="settings-section hidden">
+                                <h3 class="text-white font-semibold text-base">General</h3><p class="text-slate-400 text-xs mt-1 mb-4">Control the overall NORTH interface.</p>
+                                <div class="setting-row"><div class="setting-copy"><strong>Show welcome screen</strong><span>Keep the NORTH emblem on the home screen.</span></div><button class="setting-switch" role="switch" aria-checked="true" data-pref="welcome" onclick="togglePreference(this)"></button></div>
+                                <div class="setting-row"><div class="setting-copy"><strong>Desktop notifications</strong><span>Allow NORTH interface notifications when supported.</span></div><button class="setting-switch" role="switch" aria-checked="true" data-pref="notifications" onclick="togglePreference(this)"></button></div>
+                            </div>
+                            <div id="settings-chat" class="settings-section hidden">
+                                <h3 class="text-white font-semibold text-base">Chat</h3><p class="text-slate-400 text-xs mt-1 mb-4">Set your preferred conversation behaviour.</p>
+                                <div class="setting-row"><div class="setting-copy"><strong>Press Enter to send</strong><span>Use Enter to send a message. Shift + Enter can be used for a new line when supported.</span></div><button class="setting-switch" role="switch" aria-checked="true" data-pref="enterSend" onclick="togglePreference(this)"></button></div>
+                                <div class="setting-row"><div class="setting-copy"><strong>Show model selector</strong><span>Keep the model selection control beside the message box.</span></div><button class="setting-switch" role="switch" aria-checked="true" data-pref="modelSelector" onclick="togglePreference(this)"></button></div>
+                            </div>
+                            <div id="settings-accessibility" class="settings-section hidden">
+                                <h3 class="text-white font-semibold text-base">Accessibility</h3><p class="text-slate-400 text-xs mt-1 mb-4">Make the interface easier to use.</p>
+                                <div class="setting-row"><div class="setting-copy"><strong>Reduce motion</strong><span>Reduce decorative animation and transitions.</span></div><button class="setting-switch" role="switch" aria-checked="false" data-pref="reduceMotion" onclick="togglePreference(this)"></button></div>
+                                <div class="setting-row"><div class="setting-copy"><strong>Large text</strong><span>Increase the base text size throughout the interface.</span></div><button class="setting-switch" role="switch" aria-checked="false" data-pref="largeText" onclick="togglePreference(this)"></button></div>
+                            </div>
+                            <div id="settings-privacy" class="settings-section hidden">
+                                <h3 class="text-white font-semibold text-base">Privacy</h3><p class="text-slate-400 text-xs mt-1 mb-4">Local interface preferences and session controls.</p>
+                                <div class="setting-row"><div class="setting-copy"><strong>Remember this device</strong><span>Store appearance and interface preferences in this browser only.</span></div><span class="text-[11px] text-emerald-400 font-medium">Browser storage</span></div>
+                                <div class="setting-row"><div class="setting-copy"><strong>Reset interface preferences</strong><span>Restore NORTH's default appearance and interface options.</span></div><button onclick="resetPreferences()" class="px-3 py-2 rounded-lg border border-rose-400/40 text-rose-300 text-xs hover:bg-rose-400/10">Reset</button></div>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-5">Preferences are saved locally in this browser. Account sync is not connected in this demo.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- OTHER TAB PLACEHOLDERS -->
+                <div id="genericTab" class="hidden text-center my-auto">
+                    <i id="genericIcon" class="fa-solid fa-layer-group text-4xl text-neonCyan mb-4"></i>
+                    <h2 id="genericTitle" class="font-orbitron text-2xl font-bold text-white mb-2">Library</h2>
+                    <p id="genericDesc" class="text-slate-400 text-sm max-w-sm mx-auto">Access saved models, cached conversations, and knowledge indexes.</p>
+                </div>
+
+            </div>
+
+            <!-- DYNAMIC FLOATING PROMPT INPUT BAR -->
+            <div class="absolute bottom-6 left-0 right-0 px-4 sm:px-8 max-w-3xl mx-auto z-30">
+                <div class="neon-border-box p-2 flex items-center gap-2 sm:gap-3 shadow-2xl bg-slate-950/90 backdrop-blur-xl">
+                    
+                    <!-- Left Brand Icon -->
+                    <div class="w-9 h-9 flex items-center justify-center shrink-0 ml-1"><svg class="tesseract-mark input-mark" viewBox="0 0 100 100" aria-label="NORTH"><path d="M50 5 91 28 91 72 50 95 9 72 9 28Z M50 5 50 50 9 28 M50 50 91 28 M50 50 50 95 M9 72 50 50 91 72 M50 23 75 37 75 64 50 78 25 64 25 37Z M50 23 50 50 25 37 M50 50 75 37 M50 50 50 78 M25 64 50 50 75 64"/></svg></div>
+
+                    <!-- Prompt Input Field -->
+                    <input type="text" id="userInput" onkeydown="handleKeyDown(event)" placeholder="Ask NORTH anything..." 
+                           class="w-full bg-transparent border-none text-white placeholder-slate-500 text-sm focus:outline-none px-2 font-normal">
+
+                    <!-- Right Accessories & Controls -->
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="triggerFileUpload()" title="Attach File" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-neonCyan transition">
+                            <i class="fa-solid fa-paperclip text-sm"></i>
+                        </button>
+
+                        <!-- Model Selector Dropdown -->
+                        <div class="relative">
+                            <select id="modelSelect" class="bg-slate-900/90 border border-slate-800 text-slate-300 text-xs rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-neonPurple appearance-none pr-6 cursor-pointer">
+                                <option value="Auto">Auto</option>
+                                <option value="Fast">NORTH-Fast</option>
+                                <option value="Reasoning">NORTH-Deep</option>
+                            </select>
+                            <i class="fa-solid fa-chevron-down absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 pointer-events-none"></i>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button onclick="sendMessage()" class="w-9 h-9 rounded-xl bg-gradient-to-r from-neonCyan to-neonPurple hover:from-neonCyan/80 hover:to-neonPurple/80 flex items-center justify-center text-white shadow-cyan-glow transition transform active:scale-95">
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Hidden File Input for Attachments -->
+    <input type="file" id="fileInput" class="hidden" onchange="handleFileSelect(event)">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast" class="fixed top-6 right-6 z-50 transform translate-x-full transition-transform duration-300 neon-border-box px-4 py-3 text-xs text-white flex items-center gap-2 shadow-2xl">
+        <i class="fa-solid fa-circle-check text-neonCyan"></i>
+        <span id="toastMsg">Notification message</span>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Toggle Mobile Sidebar
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('mobileBackdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        // Fullscreen Toggle
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Toast Messages
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            toastMsg.innerText = message;
+            toast.classList.remove('translate-x-full');
+            setTimeout(() => {
+                toast.classList.add('translate-x-full');
+            }, 2800);
+        }
+
+        // Tab Navigation Switcher
+        function switchTab(tabId) {
+            const homeView = document.getElementById('homeView');
+            const chatView = document.getElementById('chatView');
+            const genericTab = document.getElementById('genericTab');
+            const genericTitle = document.getElementById('genericTitle');
+            const genericDesc = document.getElementById('genericDesc');
+            const genericIcon = document.getElementById('genericIcon');
+            const settingsView = document.getElementById('settingsView');
+
+            // Highlight Active Sidebar Item
+            document.querySelectorAll('#navLinks .nav-item').forEach(btn => {
+                btn.className = "nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 text-slate-400 hover:text-white hover:bg-slate-800/50";
+            });
+
+            const activeBtn = document.querySelector(`[data-tab="${tabId}"]`);
+            if (activeBtn) {
+                activeBtn.className = "nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 bg-gradient-to-r from-neonCyan/20 to-neonPurple/30 text-white border border-neonCyan/50 shadow-cyan-glow";
+            }
+
+            if (tabId === 'home') {
+                homeView.classList.remove('hidden');
+                chatView.classList.add('hidden');
+                genericTab.classList.add('hidden');
+                settingsView.classList.add('hidden');
+            } else if (tabId === 'settings') {
+                homeView.classList.add('hidden');
+                chatView.classList.add('hidden');
+                genericTab.classList.add('hidden');
+                settingsView.classList.remove('hidden');
+                showSettingsSection('appearance');
+            } else if (tabId === 'newchat') {
+                createNewChat();
+            } else {
+                homeView.classList.add('hidden');
+                chatView.classList.add('hidden');
+                settingsView.classList.add('hidden');
+                genericTab.classList.remove('hidden');
+
+                const tabConfigs = {
+                    library: { title: 'Library', desc: 'Saved chats, bookmarks, and prompts collection.', icon: 'fa-book-open' },
+                    code: { title: 'Code Studio', desc: 'Live code executions, scripts, and repository integrations.', icon: 'fa-code' },
+                    kb: { title: 'Knowledge Base', desc: 'Custom vector embeddings and uploaded knowledge documents.', icon: 'fa-database' },
+                    settings: { title: 'Settings', desc: 'Configure your NORTH experience.', icon: 'fa-gear' },
+                    account: { title: 'Account Settings', desc: 'Manage your profile, usage tokens, and subscription tiers.', icon: 'fa-user' }
+                };
+
+                const config = tabConfigs[tabId] || tabConfigs.library;
+                genericTitle.innerText = config.title;
+                genericDesc.innerText = config.desc;
+                genericIcon.className = `fa-solid ${config.icon} text-4xl text-neonCyan mb-4`;
+            }
+
+            // Close Mobile Sidebar on selection
+            if (window.innerWidth < 768) {
+                toggleSidebar();
+            }
+        }
+
+        // Create New Chat Reset
+        function createNewChat() {
+            const chatView = document.getElementById('chatView');
+            const homeView = document.getElementById('homeView');
+            const genericTab = document.getElementById('genericTab');
+            const settingsView = document.getElementById('settingsView');
+
+            chatView.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-neonPurple/20 border border-neonPurple/50 flex items-center justify-center shrink-0 mt-1">
+                        <svg class="tesseract-mark" viewBox="0 0 100 100" aria-label="NORTH"><path d="M50 5 91 28 91 72 50 95 9 72 9 28Z M50 5 50 50 9 28 M50 50 91 28 M50 50 50 95 M9 72 50 50 91 72 M50 23 75 37 75 64 50 78 25 64 25 37Z M50 23 50 50 25 37 M50 50 75 37 M50 50 50 78 M25 64 50 50 75 64"/></svg>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl rounded-tl-none p-4 max-w-[85%] text-sm text-slate-200">
+                        New session initialized. How can NORTH assist your workflow?
+                    </div>
+                </div>
+            `;
+            homeView.classList.add('hidden');
+            genericTab.classList.add('hidden');
+            settingsView.classList.add('hidden');
+            chatView.classList.remove('hidden');
+            showToast('New Chat Session Created');
+        }
+
+        // Handle Enter Key Press
+        function handleKeyDown(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // File Attachment Simulation
+        function triggerFileUpload() {
+            document.getElementById('fileInput').click();
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                showToast(`Attached: ${file.name}`);
+            }
+        }
+
+        // Send User Prompt & Get Response
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const homeView = document.getElementById('homeView');
+            const chatView = document.getElementById('chatView');
+            const genericTab = document.getElementById('genericTab');
+            const settingsView = document.getElementById('settingsView');
+
+            // Switch to Chat View if currently on Home/Generic
+            homeView.classList.add('hidden');
+            genericTab.classList.add('hidden');
+            settingsView.classList.add('hidden');
+            chatView.classList.remove('hidden');
+
+            // Append User Message
+            const userMsgDiv = document.createElement('div');
+            userMsgDiv.className = 'flex items-start justify-end gap-3 my-2';
+            userMsgDiv.innerHTML = `
+                <div class="bg-gradient-to-r from-neonCyan/20 to-neonPurple/40 border border-neonCyan/40 rounded-2xl rounded-tr-none p-4 max-w-[85%] text-sm text-white">
+                    ${escapeHtml(text)}
+                </div>
+                <div class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0 mt-1">
+                    <i class="fa-solid fa-user text-slate-300 text-xs"></i>
+                </div>
+            `;
+            chatView.appendChild(userMsgDiv);
+            input.value = '';
+
+            // Auto-scroll to bottom
+            const container = document.getElementById('tabContainer');
+            container.scrollTop = container.scrollHeight;
+
+            // Generate Automated AI Response
+            setTimeout(() => {
+                const aiMsgDiv = document.createElement('div');
+                aiMsgDiv.className = 'flex items-start gap-3 my-2';
+                aiMsgDiv.innerHTML = `
+                    <div class="w-8 h-8 rounded-lg bg-neonPurple/20 border border-neonPurple/50 flex items-center justify-center shrink-0 mt-1">
+                        <svg class="tesseract-mark" viewBox="0 0 100 100" aria-label="NORTH"><path d="M50 5 91 28 91 72 50 95 9 72 9 28Z M50 5 50 50 9 28 M50 50 91 28 M50 50 50 95 M9 72 50 50 91 72 M50 23 75 37 75 64 50 78 25 64 25 37Z M50 23 50 50 25 37 M50 50 75 37 M50 50 50 78 M25 64 50 50 75 64"/></svg>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl rounded-tl-none p-4 max-w-[85%] text-sm text-slate-200">
+                        <p class="mb-2">Processed query through NORTH Neural Engine.</p>
+                        <p class="text-xs text-slate-400 font-mono">Response: "Received '${escapeHtml(text)}'. System running optimally at 99.8% capacity."</p>
+                    </div>
+                `;
+                chatView.appendChild(aiMsgDiv);
+                container.scrollTop = container.scrollHeight;
+            }, 600);
+        }
+
+        // NORTH appearance and settings controls
+        const preferenceDefaults = {
+            theme: 'dark', accent: 'violet', density: 'comfortable',
+            welcome: true, notifications: true, enterSend: true,
+            modelSelector: true, reduceMotion: false, largeText: false
+        };
+        let northPreferences = { ...preferenceDefaults };
+
+        function loadPreferences() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('northPreferences') || '{}');
+                northPreferences = { ...preferenceDefaults, ...saved };
+            } catch (_) { northPreferences = { ...preferenceDefaults }; }
+            applyPreferences();
+        }
+        function savePreferences() {
+            try { localStorage.setItem('northPreferences', JSON.stringify(northPreferences)); } catch (_) {}
+        }
+        function applyPreferences() {
+            document.body.dataset.theme = northPreferences.theme;
+            document.body.classList.toggle('compact-ui', northPreferences.density === 'compact');
+            document.body.classList.toggle('reduce-motion', !!northPreferences.reduceMotion);
+            document.body.classList.toggle('large-text', !!northPreferences.largeText);
+            document.documentElement.style.setProperty('--north-accent', northPreferences.accent === 'blue' ? '#168bff' : northPreferences.accent === 'magenta' ? '#ff38c7' : '#8a2be2');
+            document.getElementById('lightThemeButton')?.classList.toggle('active-theme', northPreferences.theme === 'light');
+            document.getElementById('darkThemeButton')?.classList.toggle('active-theme', northPreferences.theme === 'dark');
+            document.getElementById('settingDarkChoice')?.classList.toggle('active', northPreferences.theme === 'dark');
+            document.getElementById('settingLightChoice')?.classList.toggle('active', northPreferences.theme === 'light');
+            const accent = document.getElementById('accentSelect');
+            const density = document.getElementById('densitySelect');
+            if (accent) accent.value = northPreferences.accent;
+            if (density) density.value = northPreferences.density;
+            document.querySelectorAll('[data-pref]').forEach(button => {
+                const key = button.dataset.pref;
+                button.setAttribute('aria-checked', String(!!northPreferences[key]));
+            });
+            document.getElementById('modelSelect')?.classList.toggle('hidden', !northPreferences.modelSelector);
+            savePreferences();
+        }
+        function setTheme(theme) {
+            if (!['dark', 'light'].includes(theme)) return;
+            northPreferences.theme = theme;
+            applyPreferences();
+            showToast(theme === 'light' ? 'Light theme applied' : 'Midnight theme applied');
+        }
+        function setAccent(value) { northPreferences.accent = value; applyPreferences(); }
+        function setDensity(value) { northPreferences.density = value; applyPreferences(); }
+        function togglePreference(button) {
+            const key = button.dataset.pref;
+            northPreferences[key] = !northPreferences[key];
+            applyPreferences();
+        }
+        function showSettingsSection(section) {
+            document.querySelectorAll('.settings-section').forEach(panel => panel.classList.add('hidden'));
+            document.getElementById('settings-' + section)?.classList.remove('hidden');
+            document.querySelectorAll('[data-settings-section]').forEach(button => button.classList.toggle('active', button.dataset.settingsSection === section));
+        }
+        function closeSettings() { switchTab('home'); }
+        function resetPreferences() {
+            northPreferences = { ...preferenceDefaults };
+            applyPreferences();
+            showSettingsSection('appearance');
+            showToast('NORTH settings restored to defaults');
+        }
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                const settingsOpen = !document.getElementById('settingsView').classList.contains('hidden');
+                if (settingsOpen) { closeSettings(); return; }
+                const sidebar = document.getElementById('sidebar');
+                if (window.innerWidth < 768 && !sidebar.classList.contains('-translate-x-full')) toggleSidebar();
+            }
+        });
+        document.addEventListener('DOMContentLoaded', loadPreferences);
+        loadPreferences();
+
+        // Helper to escape HTML characters
+        function escapeHtml(unsafe) {
+            return unsafe
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
