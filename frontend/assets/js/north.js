@@ -1843,7 +1843,7 @@
         wrapper.style.cssText = `display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};`;
 
         const bubble = document.createElement('div');
-        bubble.style.cssText = `max-width:88%;padding:8px 11px;border-radius:8px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;${isUser
+        bubble.style.cssText = `max-width:88%;padding:8px 11px;border-radius:8px;font-size:calc(0.78rem * var(--font-scale, 1));line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;${isUser
           ? 'background:var(--accent);color:#06090E;font-weight:500;'
           : 'background:var(--bg-tertiary);border:1px solid var(--border-subtle);color:var(--text-primary);'}`;
         bubble.textContent = message.text;

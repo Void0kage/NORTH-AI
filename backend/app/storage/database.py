@@ -87,6 +87,12 @@ def create_first_admin(email: str, password: str) -> dict | None:
             "INSERT INTO users(id, email, password_hash, password_salt, role) VALUES(?, ?, ?, ?, 'admin')",
             (user_id, email, password_hash, salt),
         )
+        legacy_settings = db.execute("SELECT key, value FROM settings").fetchall()
+        for setting in legacy_settings:
+            db.execute(
+                "INSERT INTO user_settings(user_id, key, value) VALUES(?, ?, ?)",
+                (user_id, setting["key"], setting["value"]),
+            )
         return {"id": user_id, "email": email, "role": "admin"}
 
 def create_user(email: str, password: str, role: str = "user") -> dict:

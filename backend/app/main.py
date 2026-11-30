@@ -156,13 +156,13 @@ def add_user(payload: UserCreate, user: dict = Depends(current_user)) -> dict:
     except sqlite3.IntegrityError as error:
         raise HTTPException(status_code=409, detail="An account with that email already exists.") from error
 
-@app.post(f"{API_PREFIX}/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest, user: dict = Depends(current_user)) -> ChatResponse:
+@app.post(f"{API_PREFIX}/chat", response_model=ChatResponse, dependencies=[Depends(current_user)])
+async def chat(request: ChatRequest) -> ChatResponse:
     reply, provider, offline = await generate_reply(request.message)
     return ChatResponse(reply=reply, provider=provider, offline=offline)
 
-@app.post(f"{API_PREFIX}/audio/speech")
-async def speech(request: SpeechRequest, user: dict = Depends(current_user)) -> Response:
+@app.post(f"{API_PREFIX}/audio/speech", dependencies=[Depends(current_user)])
+async def speech(request: SpeechRequest) -> Response:
     if not GROQ_API_KEY:
         raise HTTPException(status_code=503, detail="Voice output is not configured on the NORTH backend.")
 
@@ -192,8 +192,8 @@ async def speech(request: SpeechRequest, user: dict = Depends(current_user)) -> 
         headers={"Content-Disposition": 'attachment; filename="north-voice.wav"'},
     )
 
-@app.post(f"{API_PREFIX}/documents/word/extract")
-async def extract_word_document(file: UploadFile = File(...), user: dict = Depends(current_user)) -> dict:
+@app.post(f"{API_PREFIX}/documents/word/extract", dependencies=[Depends(current_user)])
+async def extract_word_document(file: UploadFile = File(...)) -> dict:
     if not file.filename or not file.filename.lower().endswith(".docx"):
         raise HTTPException(status_code=415, detail="Only .docx Word documents are supported.")
     content = await file.read(5_000_001)
@@ -222,8 +222,8 @@ async def extract_word_document(file: UploadFile = File(...), user: dict = Depen
     extracted = "\n".join(part for part in (text, table_text) if part).strip()
     return {"filename": file.filename, "text": extracted[:1_000_000]}
 
-@app.post(f"{API_PREFIX}/python/check")
-def check_python(request: PythonCheckRequest, user: dict = Depends(current_user)) -> dict:
+@app.post(f"{API_PREFIX}/python/check", dependencies=[Depends(current_user)])
+def check_python(request: PythonCheckRequest) -> dict:
     try:
         ast.parse(request.source, mode="exec")
     except SyntaxError as error:

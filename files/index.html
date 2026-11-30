@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0C10" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%230A0C10%22/><path d=%22M18 45V19h7l14 17V19h7v26h-7L25 28v17z%22 fill=%22%2338BDF8%22/></svg>" />
+  <title>NORTH AI — Personal Intelligence Operating System</title>
+  <link rel="stylesheet" href="./frontend/assets/css/north.css">
+  <link rel="apple-touch-icon" href="./frontend/assets/icons/icon-192.png" />
+  <style>
+    #shellOutput > * + * { margin-top: 4px; }
+    .icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+    .nav-ic { display: inline-flex; align-items: center; justify-content: center; width: 18px; }
+    .mobile-nav .btn-ghost { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; }
+    .brand-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+  </defs></svg>
+  <section id="authScreen" class="auth-screen" hidden aria-labelledby="authTitle">
+    <div class="card auth-card">
+      <div class="auth-brand"><span class="mono">N</span><strong>NORTH</strong></div>
+      <h1 id="authTitle">Sign in to NORTH</h1>
+      <p id="authStatus" role="status" aria-live="polite">Connect to the NORTH backend to continue.</p>
+      <form id="loginForm" class="auth-form">
+        <label>Email address<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+        <button class="btn btn-accent" type="submit">Sign in</button>
+      </form>
+      <form id="setupForm" class="auth-form" hidden>
+        <label>First administrator email<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label>New password (12+ characters)<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+        <label>Setup key<input name="setup_key" type="password" autocomplete="off" required minlength="24" maxlength="256"></label>
+        <button class="btn btn-accent" type="submit">Create administrator</button>
+      </form>
+      <button id="showSetupBtn" class="btn auth-setup-toggle" type="button" hidden>First-time administrator setup</button>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       TOP SYSTEM COMMAND HEADER
+       ======================================================================== -->
+  <header class="os-header">
+    <div class="flex-row">
+      <button id="mobileSidebarBtn" class="btn-ghost" style="display:none;" aria-label="Open navigation" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <button id="collapseSidebarBtn" class="btn-ghost" title="Toggle Sidebar" aria-label="Toggle sidebar"><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg></button>
+
+      <button type="button" class="flex-row brand-btn" data-action="navigate" data-target="overview" aria-label="NORTH home">
+        <div style="width:26px;height:26px;border-radius:6px;border:1px solid var(--accent-border);background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent);" class="mono">N</div>
+        <span style="font-weight:700;letter-spacing:0.06em;">NORTH</span>
+        <span id="brandVersion" class="mono" style="font-size:10.5px;color:var(--text-muted);">OS v2.6</span>
+      </button>
+
+      <span class="badge badge-warn" id="backendStatusBadge" role="status" aria-live="polite" title="Checking backend connection" style="margin-left:6px;">
+        <span style="width:6px;height:6px;border-radius:50%;background:var(--success);display:inline-block;"></span>
+        <span id="hdrModeText">CHECKING</span>
+      </span>
+    </div>
+
+    <!-- Command Palette Trigger (Ctrl+K) -->
+    <button id="openPaletteBtn" class="btn" style="min-width:240px;justify-content:space-between;color:var(--text-secondary);" aria-label="Search commands or ask NORTH">
+      <span>⌘ Ask NORTH or search...</span>
+      <kbd class="mono" style="font-size:10px;padding:1px 5px;border:1px solid var(--border-subtle);border-radius:4px;background:var(--bg-secondary);">Ctrl K</kbd>
+    </button>
+
+    <!-- Right Controls -->
+    <div class="flex-row">
+      <button id="toggleTerminalHdrBtn" class="btn" title="Toggle NORTH Shell &amp; Audit Drawer (Ctrl+`)">
+        <span class="mono" style="color:var(--accent);">&gt;_</span>
+        <span>Shell</span>
+      </button>
+      <button id="cycleThemeBtn" class="btn" title="Cycle Theme: Graphite / Obsidian / Light">◑ Theme</button>
+      <button id="mobileChatBtn" class="btn btn-accent" style="display:none;" aria-label="Open NORTH assistant" aria-expanded="false">AI</button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN 5-REGION BODY
+       ======================================================================== -->
+  <div class="os-body">
+    <div id="mobileOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:35;" aria-hidden="true"></div>
+
+    <!-- REGION 1: NAVIGATION SIDEBAR -->
+    <aside id="osSidebar" class="os-sidebar">
+      <div class="sidebar-scroll">
+        <div>
+          <div class="nav-group-label sb-hide">Workspace</div>
+          <button class="nav-btn" data-route="overview"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg></span><span class="sb-hide">Overview</span></button>
+          <button class="nav-btn" data-route="conversations"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="sb-hide">Conversations</span></button>
+          <button class="nav-btn" data-route="studio"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg></span><span class="sb-hide">Code Studio</span></button>
+          <button class="nav-btn" data-route="files"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span><span class="sb-hide">Files &amp; Tree</span></button>
+          <button class="nav-btn" data-route="projects"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="sb-hide">Projects</span></button>
+          <button class="nav-btn" data-route="libraries"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span><span class="sb-hide">Libraries</span></button>
+        </div>
+
+        <div>
+          <div class="nav-group-label sb-hide">Intelligence</div>
+          <button class="nav-btn" data-route="memory"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg></span><span class="sb-hide">Memory Vault</span></button>
+          <button class="nav-btn" data-route="skills"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg></span><span class="sb-hide">Skills &amp; Tools</span></button>
+          <button class="nav-btn" data-route="automations"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></span><span class="sb-hide">Automations</span></button>
+        </div>
+
+        <div>
+          <div class="nav-group-label sb-hide">System</div>
+          <button class="nav-btn" data-route="monitor"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg></span><span class="sb-hide">System Monitor</span></button>
+          <button class="nav-btn" data-route="settings"><span class="nav-ic"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg></span><span class="sb-hide">Settings</span></button>
+        </div>
+      </div>
+
+      <div style="padding:10px 12px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;">
+        <div class="flex-row">
+          <div class="mono" style="width:28px;height:28px;border-radius:6px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--accent);font-size:11px;">NU</div>
+          <div class="sb-hide">
+            <div id="accountEmail" style="font-size:12px;font-weight:600;">NORTH Operator</div>
+            <div id="accountRole" style="font-size:10.5px;color:var(--text-muted);">Local Vault Active</div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn-ghost" type="button" title="Sign out of NORTH" aria-label="Sign out of NORTH"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg></button>
+      </div>
+    </aside>
+
+    <!-- REGION 2 + TERMINAL: CENTER COLUMN -->
+    <div class="os-center-col">
+      <main id="mainWorkspace" class="os-workspace">
+        <!-- Dynamic OS Views Injected Here -->
+      </main>
+
+      <!-- COLLAPSIBLE BOTTOM DRAWER: NORTH SHELL + CONTROL CORE AUDIT TRAIL -->
+      <section id="terminalDrawer" class="terminal-drawer">
+        <div class="flex-between" style="padding:5px 12px;background:var(--bg-tertiary);border-bottom:1px solid var(--border-subtle);">
+          <div class="flex-row">
+            <button id="tabShellBtn" class="btn btn-accent" style="padding:3px 9px;font-size:11px;" data-action="drawer-tab" data-arg="shell">north-sh Terminal</button>
+            <button id="tabAuditBtn" class="btn" style="padding:3px 9px;font-size:11px;" data-action="drawer-tab" data-arg="audit">Control Core Audit &amp; Undo</button>
+          </div>
+          <div class="flex-row">
+            <span class="mono" style="font-size:10.5px;color:var(--text-muted);">Ctrl + ` to toggle</span>
+            <button class="btn-ghost" data-action="drawer-close" aria-label="Close drawer">✕</button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Interactive CLI Shell -->
+        <div id="drawerShellPane" style="flex:1;display:flex;flex-direction:column;overflow:hidden;padding:8px 12px;font-family:var(--font-mono);font-size:11.5px;">
+          <div id="shellOutput" style="flex:1;overflow-y:auto;color:var(--text-secondary);"></div>
+          <form id="shellForm" class="flex-row" style="padding-top:6px;border-top:1px solid var(--border-subtle);">
+            <span style="color:var(--accent);font-weight:600;">north@os:~$</span>
+            <input id="shellInput" type="text" autocomplete="off" placeholder="Type 'help', 'ls', 'open studio', 'run app.js', 'theme obsidian', or 'audit'..." style="flex:1;background:transparent;border:none;color:var(--text-primary);font-family:var(--font-mono);font-size:11.5px;outline:none;" />
+          </form>
+        </div>
+
+        <!-- Tab 2: Control Core Audit Trail & Undo -->
+        <div id="drawerAuditPane" style="flex:1;display:none;overflow-y:auto;padding:8px 12px;">
+          <div id="auditDrawerList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- REGION 3 & 4: DOCKED AI CONVERSATION & CONTROL CORE INSPECTOR -->
+    <aside id="osAssistant" class="os-assistant">
+      <div class="flex-between" style="height:40px;padding:0 12px;border-bottom:1px solid var(--border-subtle);">
+        <div class="flex-row">
+          <span style="color:var(--accent);font-weight:700;">◈</span>
+          <span style="font-weight:600;font-size:12px;letter-spacing:0.04em;">NORTH OPERATOR</span>
+          <span class="badge">SELF-AWARE</span>
+        </div>
+        <div class="flex-row">
+          <button class="btn-ghost" title="Clear Session" aria-label="Clear session" data-action="clear-chat">↺</button>
+          <button id="closeMobileChatBtn" class="btn-ghost" style="display:none;" aria-label="Close assistant">✕</button>
+        </div>
+      </div>
+
+      <!-- Live 6-Stage Control Core Pipeline Inspector -->
+      <div style="padding:10px 12px;background:var(--bg-tertiary);border-bottom:1px solid var(--border-subtle);">
+        <div class="flex-between" style="margin-bottom:6px;">
+          <span class="mono" style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">Control Core Pipeline</span>
+          <span id="pipeStatusBadge" class="mono" style="font-size:10px;color:var(--accent);">IDLE • READY</span>
+        </div>
+        <div class="pipeline-bar">
+          <div class="pipe-step" data-p="0">INTENT</div>
+          <div class="pipe-step" data-p="1">NAV</div>
+          <div class="pipe-step" data-p="2">PERM</div>
+          <div class="pipe-step" data-p="3">EXEC</div>
+          <div class="pipe-step" data-p="4">STATE</div>
+          <div class="pipe-step" data-p="5">AUDIT</div>
+        </div>
+        <div id="pipeTraceLabel" class="mono" style="margin-top:6px;font-size:10.5px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          Ready for natural-language OS directives...
+        </div>
+      </div>
+
+      <!-- Conversation Stream -->
+      <div id="chatStream" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;"></div>
+
+      <!-- Quick Natural-Language Action Chips -->
+      <div style="padding:7px 10px;border-top:1px solid var(--border-subtle);display:flex;gap:5px;overflow-x:auto;">
+        <button class="btn" style="padding:3px 8px;font-size:11px;white-space:nowrap;" data-action="directive" data-arg="Open code studio">Open Code Studio</button>
+        <button class="btn" style="padding:3px 8px;font-size:11px;white-space:nowrap;" data-action="directive" data-arg="Open control_core.py">Inspect control_core.py</button>
+        <button class="btn" style="padding:3px 8px;font-size:11px;white-space:nowrap;" data-action="directive" data-arg="Switch to obsidian theme">Obsidian Theme</button>
+        <button class="btn" style="padding:3px 8px;font-size:11px;white-space:nowrap;" data-action="directive" data-arg="Open your settings">Settings</button>
+      </div>
+
+      <!-- Composer -->
+      <div id="conversationSyncStatus" class="conversation-sync-status" role="status" aria-live="polite"></div>
+      <form id="chatForm" style="padding:10px;border-top:1px solid var(--border-subtle);display:flex;gap:6px;">
+        <input id="chatInput" type="text" class="input-box" style="flex:1;" autocomplete="off" placeholder="Command NORTH (e.g. 'Open router.js' or 'Create file notes.md')..." />
+        <button type="submit" class="btn btn-accent">↑</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- REGION 5: SYSTEM STATUS BAR -->
+  <footer class="os-statusbar">
+    <div class="flex-row" style="gap:14px;">
+      <span style="color:var(--success);">● CORE ONLINE</span>
+      <span id="sbActiveRoute">VIEW: OVERVIEW</span>
+      <span id="sbActiveFile">FILE: none</span>
+      <span id="sbThemeInfo">THEME: DARK</span>
+    </div>
+    <div class="flex-row" style="gap:14px;">
+      <span id="sbClock">--:--:--</span>
+    </div>
+  </footer>
+
+  <!-- MOBILE BOTTOM NAVIGATION -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button class="btn-ghost" data-route="overview" data-action="navigate" data-target="overview"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>Home</span></button>
+    <button class="btn-ghost" data-route="conversations" data-action="navigate" data-target="conversations"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>History</span></button>
+    <button class="btn-ghost" data-route="studio" data-action="navigate" data-target="studio"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span>Studio</span></button>
+    <button class="btn-ghost" data-route="files" data-action="navigate" data-target="files"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Files</span></button>
+    <button class="btn-ghost" data-route="settings" data-action="navigate" data-target="settings"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
+  </nav>
+
+  <!-- COMMAND PALETTE MODAL (Ctrl+K) -->
+  <div id="paletteModal" class="modal-backdrop">
+    <div class="card" style="width:100%;max-width:540px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+      <div class="flex-row" style="padding:10px 14px;border-bottom:1px solid var(--border-subtle);">
+        <span style="color:var(--accent);font-weight:700;">⌘</span>
+        <input id="paletteInput" type="text" placeholder="Search commands, files, views, or type natural language..." style="flex:1;background:transparent;border:none;color:var(--text-primary);font-size:13px;outline:none;" />
+        <button class="btn" style="padding:2px 6px;font-size:10px;" data-action="close-palette" aria-label="Close palette">ESC</button>
+      </div>
+      <div id="paletteList" style="max-height:310px;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:3px;"></div>
+    </div>
+  </div>
+
+  <!-- DOCUMENT PREVIEW / NEW FILE MODAL -->
+  <div id="genericModal" class="modal-backdrop">
+    <div class="card" style="width:100%;max-width:560px;padding:18px;display:flex;flex-direction:column;gap:12px;">
+      <div class="flex-between" style="border-bottom:1px solid var(--border-subtle);padding-bottom:10px;">
+        <h3 id="modalTitle" style="font-size:14px;font-weight:600;">Modal</h3>
+        <button class="btn-ghost" data-action="close-modal" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- HTML PREVIEW MODAL (separate from the generic modal) -->
+  <section id="htmlPreviewModal" class="modal-backdrop" aria-label="HTML preview">
+    <div class="card html-preview-card">
+      <div class="flex-between html-preview-heading">
+        <h2 id="htmlPreviewTitle">HTML Preview</h2>
+        <button class="btn-ghost" data-action="close-preview" aria-label="Close HTML preview">✕</button>
+      </div>
+      <iframe id="htmlPreviewFrame" title="Isolated HTML preview" sandbox=""></iframe>
+    </div>
+  </section>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastStack" style="position:fixed;bottom:36px;left:16px;z-index:70;display:flex;flex-direction:column;gap:6px;pointer-events:none;"></div>
+
+  <script defer src="./frontend/assets/js/api.js"></script>
+  <script defer src="./frontend/assets/js/north.js"></script>
+  <script defer src="./frontend/assets/js/bindings.js"></script>
+</body>
+</html>
