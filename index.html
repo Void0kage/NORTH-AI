@@ -266,5 +266,10 @@
 
   <script defer src="./frontend/assets/js/api.js"></script>
   <script defer src="./frontend/assets/js/north.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(error => console.warn('NORTH offline cache unavailable:', error)));
+    }
+  </script>
 </body>
 </html>
