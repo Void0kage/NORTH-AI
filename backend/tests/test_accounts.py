@@ -111,6 +111,41 @@ def test_python_check_reports_syntax_without_running_code(client: TestClient) ->
     assert invalid.json()["line"] == 1
 
 
+def test_chat_uses_conversation_context_and_offline_preference(client: TestClient, monkeypatch) -> None:
+    create_admin(client)
+    captured = {}
+
+    async def fake_generate_reply(message, history=None, force_offline=False):
+        captured["message"] = message
+        captured["history"] = history
+        captured["force_offline"] = force_offline
+        return "Local response", "offline-rules", True
+
+    monkeypatch.setattr(main, "generate_reply", fake_generate_reply)
+    response = client.post(
+        "/api/chat",
+        json={
+            "message": "Continue our earlier plan.",
+            "conversation_id": "north-test-conversation",
+            "history": [
+                {"role": "user", "content": "We are planning NORTH."},
+                {"role": "assistant", "content": "We are fixing the chat system."},
+            ],
+            "offline_mode": True,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["reply"] == "Local response"
+    assert captured["message"] == "Continue our earlier plan."
+    assert captured["history"][0]["content"] == "We are planning NORTH."
+    assert captured["force_offline"] is True
+
+    saved = client.patch("/api/settings", json={"offline_mode": True})
+    assert saved.status_code == 200
+    assert client.get("/api/settings").json()["offline_mode"] is True
+
+
 def test_voice_endpoint_requires_provider_configuration(client: TestClient) -> None:
     create_admin(client)
     response = client.post("/api/audio/speech", json={"text": "Test voice"})
