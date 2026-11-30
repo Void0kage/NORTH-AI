@@ -1160,7 +1160,7 @@
               <p style="font-size:12px;color:var(--text-secondary);">Private workspace files are synced to your NORTH account. HTML preview runs in an isolated frame; Python is inspected, not executed.</p>
             </div>
             <div class="flex-row">
-              <input type="text" class="input-box" placeholder="Search files or tags..." value="${NorthState.fileSearch}" oninput="NorthState.fileSearch=this.value; renderApp();" />
+              <input type="text" class="input-box" placeholder="Search files or tags..." value="${escapeHtml(NorthState.fileSearch)}" oninput="NorthState.fileSearch=this.value; renderApp();" />
               <button class="btn" onclick="document.getElementById('workspaceUpload').click()">Import files</button>
               <button class="btn btn-accent" onclick="openNewFileModal()">+ Create File</button>
               <input id="workspaceUpload" type="file" hidden multiple accept=".txt,.md,.html,.py,.js,.css,.json,.sql,.docx,.png,.jpg,.jpeg,.gif,.webp" onchange="importWorkspaceFiles(this.files)" />
@@ -1182,9 +1182,9 @@
               <tbody>
                 ${filtered.map(f => `
                   <tr style="border-bottom:1px solid var(--border-subtle);">
-                    <td style="padding:10px 14px;font-weight:600;" class="mono">${f.name}</td>
-                    <td style="padding:10px 14px;color:var(--text-secondary);" class="mono">${f.folder}</td>
-                    <td style="padding:10px 14px;">${f.tags.map(t => `<span class="badge" style="margin-right:4px;">${t}</span>`).join('')}</td>
+                    <td style="padding:10px 14px;font-weight:600;" class="mono">${escapeHtml(f.name)}</td>
+                    <td style="padding:10px 14px;color:var(--text-secondary);" class="mono">${escapeHtml(f.folder)}</td>
+                    <td style="padding:10px 14px;">${f.tags.map(t => `<span class="badge" style="margin-right:4px;">${escapeHtml(t)}</span>`).join('')}</td>
                     <td style="padding:10px 14px;color:var(--text-muted);" class="mono">${f.updated}</td>
                     <td style="padding:10px 14px;text-align:right;">
                       <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="openFileInStudio('${f.id}'); renderApp();">Open in Studio</button>
