@@ -965,7 +965,7 @@
                 <button class="btn-ghost" style="color:var(--accent);font-size:11.5px;" onclick="ControlCore.execute({intent:'NAVIGATE', target:'studio'})">Open Studio →</button>
               </div>
               ${NorthState.files.slice(0, 4).map(f => `
-                <div class="flex-between" style="padding:8px 10px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:6px;cursor:pointer;" onclick="openFileInStudio('${f.id}'); renderApp();">
+                <div class="flex-between" style="padding:8px 10px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:6px;cursor:pointer;" onclick="openFileInStudio('${escapeHtml(f.id)}'); renderApp();">
                   <div>
                     <div class="mono" style="font-size:12px;font-weight:600;">${f.name}</div>
                     <div class="mono" style="font-size:10px;color:var(--text-muted);">${f.folder}</div>
@@ -1188,7 +1188,7 @@
                     <td style="padding:10px 14px;color:var(--text-muted);" class="mono">${f.updated}</td>
                     <td style="padding:10px 14px;text-align:right;">
                       <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="openFileInStudio('${f.id}'); renderApp();">Open in Studio</button>
-                      <button class="btn-ghost" style="color:var(--danger);" onclick="deleteVirtualFile('${f.id}')" ${NorthState.files.length <= 1 ? 'disabled title="Keep at least one workspace file"' : 'title="Delete file"'}>✕</button>
+                      <button class="btn-ghost" style="color:var(--danger);" onclick="deleteVirtualFile('${escapeHtml(f.id)}')" ${NorthState.files.length <= 1 ? 'disabled title="Keep at least one workspace file"' : 'title="Delete file"'}>✕</button>
                     </td>
                   </tr>
                 `).join('')}
