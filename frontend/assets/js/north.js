@@ -169,6 +169,7 @@
     };
 
     let currentUser = null;
+    let offlineGuestMode = false;
     let workspaceStorageError = '';
     let workspaceSyncTimer = 0;
     let conversationSyncTimer = 0;
@@ -185,11 +186,12 @@
     }
 
     function userStorageKey(key) {
-      return currentUser ? `${key}:${currentUser.id}` : key;
+      if (currentUser) return `${key}:${currentUser.id}`;
+      return offlineGuestMode ? `${key}:offline-guest` : key;
     }
 
     function persistWorkspaceState() {
-      if (!currentUser) return;
+      if (!currentUser && !offlineGuestMode) return;
       const payload = {
         files: NorthState.files,
         memories: NorthState.memories,
@@ -204,6 +206,10 @@
         console.error(workspaceStorageError, error);
         setWorkspaceSyncMessage(workspaceStorageError);
       }
+      if (offlineGuestMode) {
+        setWorkspaceSyncMessage('Saved on this device only. Sign in when the backend is available to sync.');
+        return;
+      }
       window.clearTimeout(workspaceSyncTimer);
       setWorkspaceSyncMessage('Syncing your private workspace…');
       workspaceSyncTimer = window.setTimeout(() => {
@@ -216,7 +222,7 @@
     }
 
     function restoreWorkspaceState(remotePayload) {
-      if (!currentUser) return;
+      if (!currentUser && !offlineGuestMode) return;
       try {
         const saved = remotePayload && Object.keys(remotePayload).length
           ? remotePayload
@@ -959,7 +965,7 @@
                 <button class="btn-ghost" style="color:var(--accent);font-size:11.5px;" onclick="ControlCore.execute({intent:'NAVIGATE', target:'studio'})">Open Studio →</button>
               </div>
               ${NorthState.files.slice(0, 4).map(f => `
-                <div class="flex-between" style="padding:8px 10px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:6px;cursor:pointer;" onclick="openFileInStudio('${f.id}'); renderApp();">
+                <div class="flex-between" style="padding:8px 10px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:6px;cursor:pointer;" onclick="openFileInStudio('${escapeHtml(f.id)}'); renderApp();">
                   <div>
                     <div class="mono" style="font-size:12px;font-weight:600;">${f.name}</div>
                     <div class="mono" style="font-size:10px;color:var(--text-muted);">${f.folder}</div>
@@ -1154,7 +1160,7 @@
               <p style="font-size:12px;color:var(--text-secondary);">Private workspace files are synced to your NORTH account. HTML preview runs in an isolated frame; Python is inspected, not executed.</p>
             </div>
             <div class="flex-row">
-              <input type="text" class="input-box" placeholder="Search files or tags..." value="${NorthState.fileSearch}" oninput="NorthState.fileSearch=this.value; renderApp();" />
+              <input type="text" class="input-box" placeholder="Search files or tags..." value="${escapeHtml(NorthState.fileSearch)}" oninput="NorthState.fileSearch=this.value; renderApp();" />
               <button class="btn" onclick="document.getElementById('workspaceUpload').click()">Import files</button>
               <button class="btn btn-accent" onclick="openNewFileModal()">+ Create File</button>
               <input id="workspaceUpload" type="file" hidden multiple accept=".txt,.md,.html,.py,.js,.css,.json,.sql,.docx,.png,.jpg,.jpeg,.gif,.webp" onchange="importWorkspaceFiles(this.files)" />
@@ -1176,13 +1182,13 @@
               <tbody>
                 ${filtered.map(f => `
                   <tr style="border-bottom:1px solid var(--border-subtle);">
-                    <td style="padding:10px 14px;font-weight:600;" class="mono">${f.name}</td>
-                    <td style="padding:10px 14px;color:var(--text-secondary);" class="mono">${f.folder}</td>
-                    <td style="padding:10px 14px;">${f.tags.map(t => `<span class="badge" style="margin-right:4px;">${t}</span>`).join('')}</td>
+                    <td style="padding:10px 14px;font-weight:600;" class="mono">${escapeHtml(f.name)}</td>
+                    <td style="padding:10px 14px;color:var(--text-secondary);" class="mono">${escapeHtml(f.folder)}</td>
+                    <td style="padding:10px 14px;">${f.tags.map(t => `<span class="badge" style="margin-right:4px;">${escapeHtml(t)}</span>`).join('')}</td>
                     <td style="padding:10px 14px;color:var(--text-muted);" class="mono">${f.updated}</td>
                     <td style="padding:10px 14px;text-align:right;">
                       <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="openFileInStudio('${f.id}'); renderApp();">Open in Studio</button>
-                      <button class="btn-ghost" style="color:var(--danger);" onclick="deleteVirtualFile('${f.id}')" ${NorthState.files.length <= 1 ? 'disabled title="Keep at least one workspace file"' : 'title="Delete file"'}>✕</button>
+                      <button class="btn-ghost" style="color:var(--danger);" onclick="deleteVirtualFile('${escapeHtml(f.id)}')" ${NorthState.files.length <= 1 ? 'disabled title="Keep at least one workspace file"' : 'title="Delete file"'}>✕</button>
                     </td>
                   </tr>
                 `).join('')}
@@ -1578,6 +1584,21 @@
             </div>
           </div>
         `;
+      } else if (tab === 'intelligence') {
+        detailHtml = `
+          <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.3 Intelligence Routing</h3>
+          <div class="offline-mode-setting">
+            <div>
+              <strong>Offline rules mode</strong>
+              <p>When enabled, NORTH bypasses cloud AI and uses built-in local rules. This is not a downloaded local language model; advanced reasoning requires the online provider.</p>
+            </div>
+            <label class="offline-toggle">
+              <input type="checkbox" ${NorthState.config.offlineMode ? 'checked' : ''} onchange="setOfflineMode(this.checked)">
+              <span>${NorthState.config.offlineMode ? 'ON' : 'OFF'}</span>
+            </label>
+          </div>
+          <p class="voice-status" role="status">Current route: ${NorthState.config.offlineMode ? 'Local rules only' : 'Cloud provider with offline fallback'}.</p>
+        `;
       } else if (tab === 'voice') {
         detailHtml = `
           <h3 style="font-size:14px;font-weight:600;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">5.6 Voice Output</h3>
@@ -1835,38 +1856,153 @@
     let northConversationId = 'north-' + Date.now().toString(36);
     let conversationStorageError = '';
 
+    function renderMessageMarkdown(value) {
+      const source = String(value || '').replace(/\r/g, '');
+      return source.split(/```/).map((part, index) => {
+        if (index % 2 === 1) {
+          const code = part.replace(/^[a-zA-Z0-9_-]+\n/, '');
+          return '<pre class="message-code"><code>' + escapeHtml(code.replace(/\n$/, '')) + '</code></pre>';
+        }
+        return part.split(/\n{2,}/).map(block => {
+          const lines = block.split('\n');
+          const inline = line => escapeHtml(line)
+            .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+          if (lines.every(line => /^\s*[-*]\s+/.test(line))) {
+            return '<ul>' + lines.map(line => '<li>' + inline(line.replace(/^\s*[-*]\s+/, '')) + '</li>').join('') + '</ul>';
+          }
+          if (/^#{1,3}\s+/.test(lines[0])) {
+            const heading = lines.shift().replace(/^#{1,3}\s+/, '');
+            return '<h4>' + inline(heading) + '</h4>' + (lines.length ? '<p>' + lines.map(inline).join('<br>') + '</p>' : '');
+          }
+          return '<p>' + lines.map(inline).join('<br>') + '</p>';
+        }).join('');
+      }).join('');
+    }
+
+    async function copyNorthMessage(messageText, statusNode) {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard access is unavailable in this browser.');
+        await navigator.clipboard.writeText(String(messageText || ''));
+        if (statusNode) statusNode.textContent = 'Copied.';
+      } catch (error) {
+        if (statusNode) statusNode.textContent = 'Copy is unavailable. Select the message text to copy it.';
+      }
+    }
+
+    async function shareNorthMessage(messageText, statusNode) {
+      const text = String(messageText || '');
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'NORTH AI response', text });
+          if (statusNode) statusNode.textContent = 'Shared.';
+        } else {
+          await copyNorthMessage(text, statusNode);
+          if (statusNode && statusNode.textContent === 'Copied.') statusNode.textContent = 'Sharing is unavailable. Text copied instead.';
+        }
+      } catch (error) {
+        if (error && error.name !== 'AbortError' && statusNode) statusNode.textContent = 'Could not open the share sheet.';
+      }
+    }
+
     function renderChat() {
       const stream = document.getElementById('chatStream');
       if (!stream) return;
 
-      NorthState.voiceAudioUrls.forEach(URL.revokeObjectURL);
+      NorthState.voiceAudioUrls.forEach(url => URL.revokeObjectURL(url));
       NorthState.voiceAudioUrls = [];
       stream.replaceChildren();
+
       NorthState.messages.forEach(message => {
         const isUser = message.sender === 'user';
         const wrapper = document.createElement('div');
-        wrapper.style.cssText = `display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};`;
+        wrapper.className = 'north-message ' + (isUser ? 'north-message-user' : 'north-message-assistant');
 
         const bubble = document.createElement('div');
-        bubble.style.cssText = `max-width:88%;padding:8px 11px;border-radius:8px;font-size:calc(0.78rem * var(--font-scale, 1));line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;${isUser
-          ? 'background:var(--accent);color:#06090E;font-weight:500;'
-          : 'background:var(--bg-tertiary);border:1px solid var(--border-subtle);color:var(--text-primary);'}`;
-        bubble.textContent = message.text;
+        bubble.className = 'north-message-bubble';
+        const cleanText = String(message.text || '').replace(/\n\n\[[^\]]+\]$/, '');
+        bubble.innerHTML = renderMessageMarkdown(cleanText);
 
         const timestamp = document.createElement('span');
-        timestamp.className = 'mono';
-        timestamp.style.cssText = 'font-size:9.5px;color:var(--text-muted);margin-top:3px;';
-        timestamp.textContent = `${isUser ? 'YOU' : 'NORTH'} • ${message.time}`;
+        timestamp.className = 'north-message-meta mono';
+        timestamp.textContent = (isUser ? 'YOU' : 'NORTH') + ' · ' + (message.time || '');
+
         wrapper.append(bubble, timestamp);
+
+        if (!isUser) {
+          const details = document.createElement('div');
+          details.className = 'north-message-meta north-message-provider';
+          if (message.provider) {
+            details.textContent = message.provider.toUpperCase() + (message.offline ? ' · OFFLINE RULES' : ' · ONLINE');
+            wrapper.appendChild(details);
+          }
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'north-message-actions';
+        const status = document.createElement('span');
+        status.className = 'message-action-status';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+
+        const copyButton = document.createElement('button');
+        copyButton.type = 'button';
+        copyButton.className = 'message-action';
+        copyButton.textContent = 'Copy';
+        copyButton.addEventListener('click', () => copyNorthMessage(message.text, status));
+
+        const shareButton = document.createElement('button');
+        shareButton.type = 'button';
+        shareButton.className = 'message-action';
+        shareButton.textContent = 'Share';
+        shareButton.addEventListener('click', () => shareNorthMessage(message.text, status));
+
+        const moreButton = document.createElement('button');
+        moreButton.type = 'button';
+        moreButton.className = 'message-action message-more-button';
+        moreButton.textContent = '···';
+        moreButton.setAttribute('aria-label', 'More message actions');
+        moreButton.setAttribute('aria-expanded', 'false');
+
+        const menu = document.createElement('div');
+        menu.className = 'message-more-menu';
+        menu.hidden = true;
+        const menuCopy = document.createElement('button');
+        menuCopy.type = 'button';
+        menuCopy.textContent = 'Copy message';
+        menuCopy.addEventListener('click', () => {
+          copyNorthMessage(message.text, status);
+          menu.hidden = true;
+          moreButton.setAttribute('aria-expanded', 'false');
+        });
+        const menuShare = document.createElement('button');
+        menuShare.type = 'button';
+        menuShare.textContent = 'Share message';
+        menuShare.addEventListener('click', () => {
+          shareNorthMessage(message.text, status);
+          menu.hidden = true;
+          moreButton.setAttribute('aria-expanded', 'false');
+        });
+        menu.append(menuCopy, menuShare);
         if (!isUser) {
           const voiceButton = document.createElement('button');
-          voiceButton.className = 'btn voice-message-button';
           voiceButton.type = 'button';
-          voiceButton.textContent = '♫ Create voice audio';
-          voiceButton.setAttribute('aria-label', 'Create and download voice audio for this reply');
-          voiceButton.addEventListener('click', () => generateVoiceAudio(message.text, voiceButton));
-          wrapper.appendChild(voiceButton);
+          voiceButton.textContent = 'Create voice audio';
+          voiceButton.addEventListener('click', () => {
+            menu.hidden = true;
+            moreButton.setAttribute('aria-expanded', 'false');
+            generateVoiceAudio(message.text, voiceButton);
+          });
+          menu.appendChild(voiceButton);
         }
+        moreButton.addEventListener('click', () => {
+          menu.hidden = !menu.hidden;
+          moreButton.setAttribute('aria-expanded', String(!menu.hidden));
+        });
+
+        actions.append(copyButton, shareButton, moreButton, menu, status);
+        wrapper.appendChild(actions);
         stream.appendChild(wrapper);
       });
 
@@ -1900,6 +2036,10 @@
           .slice(0, MAX_SAVED_CONVERSATIONS);
         localStorage.setItem(userStorageKey(CHAT_HISTORY_KEY), JSON.stringify(updated));
         conversationStorageError = '';
+        if (offlineGuestMode) {
+          setConversationSyncMessage('Conversation saved on this device only. It is not synced to an account.');
+          return;
+        }
         window.clearTimeout(conversationSyncTimer);
         setConversationSyncMessage('Syncing conversation history…');
         conversationSyncTimer = window.setTimeout(() => {
@@ -1987,7 +2127,7 @@
       const parsed = ControlCore.parseDirective(message);
       if (parsed.intent !== 'COGNITIVE_REPLY') {
         const reply = ControlCore.execute(parsed);
-        NorthState.messages.push({ sender: 'north', text: reply, time: nowHHMM() });
+        NorthState.messages.push({ sender: 'north', text: reply, time: nowHHMM(), provider: 'control-core', offline: true });
         saveCurrentConversation();
         renderChat();
         return;
@@ -1998,16 +2138,52 @@
       saveCurrentConversation();
       renderChat();
 
+      if (NorthState.config.offlineMode) {
+        loadingMessage.text = localOfflineReply(message);
+        loadingMessage.provider = 'local-rules';
+        loadingMessage.offline = true;
+        loadingMessage.time = nowHHMM();
+        saveCurrentConversation();
+        renderChat();
+        return;
+      }
+
       try {
-        const result = await NorthAPI.chat(message, northConversationId);
-        loadingMessage.text = `${result.reply}\n\n[${result.provider}${result.offline ? ' • Offline' : ' • Online'}]`;
+        const history = NorthState.messages
+          .slice(0, -2)
+          .slice(-16)
+          .map(item => ({
+            role: item.sender === 'user' ? 'user' : 'assistant',
+            content: String(item.text || '').slice(0, 12000)
+          }));
+        const result = await NorthAPI.chat(message, northConversationId, history, false);
+        loadingMessage.text = result.reply;
+        loadingMessage.provider = result.provider;
+        loadingMessage.offline = Boolean(result.offline);
       } catch (error) {
-        loadingMessage.text = `Connection error: ${error.message}\n\nCheck that the NORTH backend is running.`;
+        loadingMessage.text = 'The NORTH backend is unavailable. ' + localOfflineReply(message);
+        loadingMessage.provider = 'local-rules';
+        loadingMessage.offline = true;
       }
 
       loadingMessage.time = nowHHMM();
       saveCurrentConversation();
       renderChat();
+    }
+
+    function localOfflineReply(message) {
+      const text = String(message || '').trim().toLowerCase();
+      if (/^(hi|hello|hey)\b/.test(text)) return 'NORTH local mode is ready. I can handle basic built-in commands, but advanced AI reasoning is unavailable offline.';
+      if (text.includes('what can you do') || text === 'help') return 'In offline rules mode, NORTH can handle built-in navigation, theme commands, and basic guidance. Cloud reasoning and a downloaded local model are not available.';
+      if (text.includes('time')) return 'Your device time is ' + new Date().toLocaleTimeString() + '.';
+      if (text.includes('date')) return 'Today on this device is ' + new Date().toLocaleDateString() + '.';
+      return 'I received your message, but NORTH is in local rules mode. This mode does not use cloud AI and cannot provide full conversational reasoning. Switch Offline rules mode off when the backend and cloud provider are available.';
+    }
+
+    function setOfflineMode(enabled) {
+      NorthState.config.offlineMode = Boolean(enabled);
+      persistUiSettings();
+      renderApp();
     }
 
     function clearChat() {
@@ -2046,7 +2222,8 @@
         accent: NorthState.config.accent,
         fontScale: NorthState.config.fontScale,
         fontFamily: NorthState.config.fontFamily,
-        voiceName: NorthState.config.voiceName
+        voiceName: NorthState.config.voiceName,
+        offlineMode: NorthState.config.offlineMode
       };
       try {
         localStorage.setItem(userStorageKey('north-ui-settings-v1'), JSON.stringify(settings));
@@ -2059,7 +2236,8 @@
           accent: settings.accent,
           font_scale: settings.fontScale,
           font_family: settings.fontFamily,
-          voice_name: settings.voiceName
+          voice_name: settings.voiceName,
+          offline_mode: settings.offlineMode
         }).catch(error => {
           const status = document.getElementById('appearanceStatus');
           if (status) status.textContent = `Saved locally; account sync failed: ${error.message}`;
@@ -2071,13 +2249,14 @@
     async function restoreUiSettings() {
       try {
         const localSettings = JSON.parse(localStorage.getItem(userStorageKey('north-ui-settings-v1')) || '{}');
-        const remoteSettings = await NorthAPI.getSettings();
+        const remoteSettings = offlineGuestMode ? {} : await NorthAPI.getSettings();
         const settings = {
           ...localSettings,
           ...remoteSettings,
           fontScale: remoteSettings.font_scale ?? localSettings.fontScale,
           fontFamily: remoteSettings.font_family ?? localSettings.fontFamily,
-          voiceName: remoteSettings.voice_name ?? localSettings.voiceName
+          voiceName: remoteSettings.voice_name ?? localSettings.voiceName,
+          offlineMode: remoteSettings.offline_mode ?? localSettings.offlineMode
         };
         if (['dark', 'obsidian', 'light'].includes(settings.theme)) {
           NorthState.config.theme = settings.theme;
@@ -2108,6 +2287,7 @@
         if (['hannah', 'troy', 'austin'].includes(settings.voiceName)) {
           NorthState.config.voiceName = settings.voiceName;
         }
+        NorthState.config.offlineMode = Boolean(settings.offlineMode || offlineGuestMode);
       } catch (error) {
         const status = document.getElementById('authStatus');
         if (status) status.textContent = `Could not load your account settings: ${error.message}`;
@@ -2189,6 +2369,45 @@
     /* ==========================================================================
        8. EVENT BINDINGS & INITIALIZATION
        ========================================================================== */
+    function activateOfflineGuestMode(error) {
+      offlineGuestMode = true;
+      currentUser = null;
+      NorthState.config.offlineMode = true;
+      NorthState.messages = [{
+        sender: 'north',
+        text: 'NORTH is running in offline guest mode. Your guest workspace is stored only on this device and is separate from your signed-in account. Built-in commands and basic local rules are available; cloud AI and account sync are unavailable.',
+        time: nowHHMM(),
+        provider: 'local-rules',
+        offline: true
+      }];
+      try {
+        const savedSettings = JSON.parse(localStorage.getItem(userStorageKey('north-ui-settings-v1')) || '{}');
+        if (['dark', 'obsidian', 'light'].includes(savedSettings.theme)) {
+          NorthState.config.theme = savedSettings.theme;
+          document.documentElement.setAttribute('data-theme', savedSettings.theme);
+        }
+        restoreWorkspaceState(null);
+      } catch (storageError) {
+        console.warn('NORTH offline guest data could not be restored.', storageError);
+      }
+      const auth = document.getElementById('authScreen');
+      if (auth) auth.hidden = true;
+      const badge = document.getElementById('backendStatusBadge');
+      const label = document.getElementById('hdrModeText');
+      if (badge) {
+        badge.classList.remove('badge-ok');
+        badge.classList.add('badge-warn');
+        badge.title = 'Backend unavailable. Offline guest mode is active.';
+      }
+      if (label) label.textContent = 'OFFLINE GUEST';
+      const account = document.getElementById('accountEmail');
+      if (account) account.textContent = 'Offline guest';
+      const role = document.getElementById('accountRole');
+      if (role) role.textContent = 'Local only';
+      renderApp();
+      console.warn('NORTH entered offline guest mode:', error);
+    }
+
     function showAuthScreen(message, setupAvailable) {
       document.getElementById('authScreen').hidden = false;
       document.getElementById('authStatus').textContent = message;
@@ -2198,6 +2417,7 @@
     }
 
     async function activateUserSession(user) {
+      offlineGuestMode = false;
       currentUser = user;
       document.getElementById('accountEmail').textContent = user.email;
       document.getElementById('accountRole').textContent = user.role === 'admin' ? 'Administrator' : 'User';
@@ -2443,7 +2663,7 @@
           );
         }
       } catch (error) {
-        showAuthScreen(`NORTH API is unavailable: ${error.message}. Start the backend and try again.`, false);
+        activateOfflineGuestMode(error);
       }
     });
 
