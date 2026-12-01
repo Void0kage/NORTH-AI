@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'north-shell-v1';
+const CACHE_NAME = 'north-shell-v2';
 const APP_BASE = new URL('./', self.registration.scope);
 const APP_FILES = [
   'index.html',
