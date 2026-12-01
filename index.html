@@ -82,10 +82,10 @@
       <div class="sidebar-scroll">
         <div>
           <div class="nav-group-label sb-hide">Workspace</div>
-          <button class="nav-btn" data-route="overview"><span>◈</span><span class="sb-hide">Overview</span></button>
-          <button class="nav-btn" data-route="conversations"><span>▤</span><span class="sb-hide">Conversations</span></button>
-          <button class="nav-btn" data-route="studio"><span>⌨</span><span class="sb-hide">Code Studio</span></button>
-          <button class="nav-btn" data-route="files"><span>▤</span><span class="sb-hide">Files & Tree</span></button>
+          <button class="nav-btn" data-route="overview"><span class="nav-icon-wrap"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg></span><span class="sb-hide">Overview</span></button>
+          <button class="nav-btn" data-route="conversations"><span class="nav-icon-wrap"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span><span class="sb-hide">Conversations</span></button>
+          <button class="nav-btn" data-route="studio"><span class="nav-icon-wrap"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 4-4 16"/></svg></span><span class="sb-hide">Code Studio</span></button>
+          <button class="nav-btn" data-route="files"><span class="nav-icon-wrap"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="sb-hide">Files & Tree</span></button>
           <button class="nav-btn" data-route="projects"><span>❖</span><span class="sb-hide">Projects</span></button>
           <button class="nav-btn" data-route="libraries"><span>◫</span><span class="sb-hide">Libraries</span></button>
         </div>
@@ -100,7 +100,7 @@
         <div>
           <div class="nav-group-label sb-hide">System</div>
           <button class="nav-btn" data-route="monitor"><span>∿</span><span class="sb-hide">System Monitor</span></button>
-          <button class="nav-btn" data-route="settings"><span>☰</span><span class="sb-hide">Settings (14)</span></button>
+          <button class="nav-btn" data-route="settings"><span class="nav-icon-wrap"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.8 7.8 0 0 0 0-6l1.4-1.1-1.4-2.4-1.7.7a8 8 0 0 0-5.4-1.6L12 2.8H9.2L8.9 4.6a8 8 0 0 0-1.7 1l-1.7-.7-1.4 2.4L5.5 8.4a7.8 7.8 0 0 0 0 6l-1.4 1.1 1.4 2.4 1.7-.7a8 8 0 0 0 5.4 1.6l.3 1.8h2.8l.3-1.8a8 8 0 0 0 1.7-1l1.7.7 1.4-2.4z"/></svg></span><span class="sb-hide">Settings (14)</span></button>
         </div>
       </div>
 
@@ -220,11 +220,11 @@
 
   <!-- MOBILE BOTTOM NAVIGATION -->
   <nav class="mobile-nav" aria-label="Mobile navigation">
-    <button class="btn-ghost" data-route="overview" onclick="ControlCore.execute({intent:'NAVIGATE', target:'overview'})">◈ Home</button>
-    <button class="btn-ghost" data-route="conversations" onclick="ControlCore.execute({intent:'NAVIGATE', target:'conversations'})">▤ History</button>
-    <button class="btn-ghost" data-route="studio" onclick="ControlCore.execute({intent:'NAVIGATE', target:'studio'})">⌨ Studio</button>
-    <button class="btn-ghost" data-route="files" onclick="ControlCore.execute({intent:'NAVIGATE', target:'files'})">▤ Files</button>
-    <button class="btn-ghost" data-route="settings" onclick="ControlCore.execute({intent:'NAVIGATE', target:'settings'})">☰ Settings</button>
+    <button class="btn-ghost" data-route="overview" aria-label="Home" onclick="ControlCore.execute({intent:'NAVIGATE', target:'overview'})"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg><span>Home</span></button>
+    <button class="btn-ghost" data-route="conversations" aria-label="History" onclick="ControlCore.execute({intent:'NAVIGATE', target:'conversations'})"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
+    <button class="btn-ghost" data-route="studio" aria-label="Studio" onclick="ControlCore.execute({intent:'NAVIGATE', target:'studio'})"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 4-4 16"/></svg><span>Studio</span></button>
+    <button class="btn-ghost" data-route="files" aria-label="Files" onclick="ControlCore.execute({intent:'NAVIGATE', target:'files'})"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Files</span></button>
+    <button class="btn-ghost" data-route="settings" aria-label="Settings" onclick="ControlCore.execute({intent:'NAVIGATE', target:'settings'})"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.8 7.8 0 0 0 0-6l1.4-1.1-1.4-2.4-1.7.7a8 8 0 0 0-5.4-1.6L12 2.8H9.2L8.9 4.6a8 8 0 0 0-1.7 1l-1.7-.7-1.4 2.4L5.5 8.4a7.8 7.8 0 0 0 0 6l-1.4 1.1 1.4 2.4 1.7-.7a8 8 0 0 0 5.4 1.6l.3 1.8h2.8l.3-1.8a8 8 0 0 0 1.7-1l1.7.7 1.4-2.4z"/></svg><span>Settings</span></button>
   </nav>
 
   <!-- COMMAND PALETTE MODAL (Ctrl+K) -->
