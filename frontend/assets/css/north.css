@@ -495,6 +495,19 @@
     }
     .modal-backdrop.open { display: flex; }
 
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 24px;
+      left: auto;
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: min(360px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
     .mobile-nav {
       display: none;
       height: 52px;
@@ -524,6 +537,11 @@
     .mobile-nav .btn-ghost:active { background: var(--accent-soft); color: var(--accent); }
 
     @media (max-width: 1199px) {
+      .toast-stack {
+        right: 12px;
+        bottom: 64px;
+        width: min(340px, calc(100vw - 24px));
+      }
       .os-sidebar {
         position: fixed;
         top: 46px;
