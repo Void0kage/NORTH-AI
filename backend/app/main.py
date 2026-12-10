@@ -132,7 +132,7 @@ def get_devices(user: dict = Depends(current_user)) -> list[dict]:
     return list_user_devices(user["id"], user.get("device_id"))
 
 
-@app.delete(f"{API_PREFIX}/devices/{device_id}")
+@app.delete(f"{API_PREFIX}/devices/{{device_id}}")
 def delete_device(device_id: str, user: dict = Depends(current_user)) -> dict:
     if device_id == user.get("device_id"):
         raise HTTPException(status_code=409, detail="Use Sign out to end the current device session.")
