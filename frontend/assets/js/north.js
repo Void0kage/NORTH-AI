@@ -7,6 +7,7 @@
       settingsTab: 'appearance',
       devices: [],
       devicesLoaded: false,
+      deviceScope: 'account',
       libraryFilter: 'All',
       fileSearch: '',
       sidebarCollapsed: false,
@@ -1627,6 +1628,10 @@
               <h3 style="font-size:14px;font-weight:600;">Connected devices</h3>
               <p style="font-size:11.5px;color:var(--text-secondary);">Browsers and devices that have signed in to this NORTH account. Each account sees only its own sessions.</p>
             </div>
+            ${currentUser && currentUser.role === 'admin' ? `
+              <button class="btn ${NorthState.deviceScope === 'account' ? 'btn-accent' : ''}" onclick="setNorthDeviceScope('account')">My account</button>
+              <button class="btn ${NorthState.deviceScope === 'all' ? 'btn-accent' : ''}" onclick="setNorthDeviceScope('all')">All NORTH devices</button>
+            ` : ''}
             <button class="btn" onclick="refreshNorthDevices()">Refresh</button>
           </div>
           <div id="northDevicesStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--text-secondary);">Loading connected devices…</div>
@@ -1635,6 +1640,7 @@
               <div class="flex-between" style="gap:12px;flex-wrap:wrap;padding:12px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:7px;">
                 <div style="min-width:0;flex:1;">
                   <div style="font-weight:600;">${escapeHtml(device.label)} ${device.is_current ? '<span class="badge badge-ok">THIS DEVICE</span>' : ''}</div>
+                  ${device.account_email ? '<div style="font-size:11px;color:var(--text-secondary);">' + escapeHtml(device.account_email) + ' · ' + escapeHtml(device.account_role || 'user') + '</div>' : ''}
                   <div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">${device.active ? 'Session active' : 'Session expired'} · Last seen ${new Date(device.last_seen * 1000).toLocaleString()}</div>
                   <div style="font-size:10px;color:var(--text-muted);overflow-wrap:anywhere;margin-top:3px;">${escapeHtml(device.user_agent || 'Browser details unavailable')}</div>
                 </div>
@@ -1728,12 +1734,22 @@
     async function loadNorthDevices() {
       const status = document.getElementById('northDevicesStatus');
       try {
-        NorthState.devices = await NorthAPI.getDevices();
+        NorthState.devices = NorthState.deviceScope === 'all' && currentUser && currentUser.role === 'admin'
+          ? await NorthAPI.getAllDevices()
+          : await NorthAPI.getDevices();
         NorthState.devicesLoaded = true;
         renderApp();
       } catch (error) {
         if (status) status.textContent = 'Could not load devices: ' + error.message;
       }
+    }
+
+    async function setNorthDeviceScope(scope) {
+      if (scope !== 'account' && scope !== 'all') return;
+      if (scope === 'all' && (!currentUser || currentUser.role !== 'admin')) return;
+      NorthState.deviceScope = scope;
+      NorthState.devicesLoaded = false;
+      await loadNorthDevices();
     }
 
     async function refreshNorthDevices() {
@@ -1745,7 +1761,11 @@
       if (!window.confirm('Revoke this device session? It will need to sign in again.')) return;
       const status = document.getElementById('northDevicesStatus');
       try {
-        await NorthAPI.revokeDevice(deviceId);
+        if (NorthState.deviceScope === 'all' && currentUser && currentUser.role === 'admin') {
+          await NorthAPI.adminRevokeDevice(deviceId);
+        } else {
+          await NorthAPI.revokeDevice(deviceId);
+        }
         NorthState.devicesLoaded = false;
         await loadNorthDevices();
       } catch (error) {
@@ -1755,6 +1775,7 @@
 
     window.revokeNorthDevice = revokeNorthDevice;
     window.refreshNorthDevices = refreshNorthDevices;
+    window.setNorthDeviceScope = setNorthDeviceScope;
 
     function togglePermission(id) {
       const p = NorthState.permissions.find(x => x.id === id);
