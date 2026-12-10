@@ -38,6 +38,8 @@
     }),
     logout: () => request("/auth/logout", { method: "POST", body: "{}" }),
     getUsers: () => request("/admin/users"),
+    getDevices: () => request("/devices"),
+    revokeDevice: (deviceId) => request("/devices/" + encodeURIComponent(deviceId), { method: "DELETE" }),
     createUser: (email, password) => request("/admin/users", {
       method: "POST", body: JSON.stringify({ email, password })
     }),
