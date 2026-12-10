@@ -5,6 +5,8 @@
     const NorthState = {
       route: 'overview',
       settingsTab: 'appearance',
+      devices: [],
+      devicesLoaded: false,
       libraryFilter: 'All',
       fileSearch: '',
       sidebarCollapsed: false,
@@ -1511,9 +1513,10 @@
         ['storage', '5.11 Storage'],
         ['permissions', '5.12 Tools & Permissions'],
         ['developer', '5.13 Developer'],
-        ['about', '5.14 About NORTH']
+        ['about', '5.14 About NORTH'],
+        ['devices', '5.15 Connected Devices']
       ];
-      if (currentUser && currentUser.role === 'admin') sections.push(['users', '5.15 Users']);
+      if (currentUser && currentUser.role === 'admin') sections.push(['users', '5.16 Users']);
 
       const tab = NorthState.settingsTab;
       const accents = [
@@ -1616,6 +1619,30 @@
           </div>
           <button class="btn" onclick="generateVoiceAudio('NORTH voice output test. Your audio file is ready to download.')">Generate test audio</button>
         `;
+      } else if (tab === 'devices') {
+        if (!NorthState.devicesLoaded) loadNorthDevices();
+        detailHtml = `
+          <div class="flex-between" style="gap:10px;flex-wrap:wrap;">
+            <div>
+              <h3 style="font-size:14px;font-weight:600;">Connected devices</h3>
+              <p style="font-size:11.5px;color:var(--text-secondary);">Browsers and devices that have signed in to this NORTH account. Each account sees only its own sessions.</p>
+            </div>
+            <button class="btn" onclick="refreshNorthDevices()">Refresh</button>
+          </div>
+          <div id="northDevicesStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--text-secondary);">Loading connected devices…</div>
+          <div id="northDevicesList" style="display:flex;flex-direction:column;gap:8px;">
+            ${NorthState.devices.map(device => `
+              <div class="flex-between" style="gap:12px;flex-wrap:wrap;padding:12px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:7px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:600;">${escapeHtml(device.label)} ${device.is_current ? '<span class="badge badge-ok">THIS DEVICE</span>' : ''}</div>
+                  <div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">${device.active ? 'Session active' : 'Session expired'} · Last seen ${new Date(device.last_seen * 1000).toLocaleString()}</div>
+                  <div style="font-size:10px;color:var(--text-muted);overflow-wrap:anywhere;margin-top:3px;">${escapeHtml(device.user_agent || 'Browser details unavailable')}</div>
+                </div>
+                ${device.is_current ? '' : '<button class="btn" onclick="revokeNorthDevice(\'' + escapeHtml(device.id) + '\')">Revoke</button>'}
+              </div>
+            `).join('') || '<p style="color:var(--text-secondary);font-size:12px;">No other signed-in devices found.</p>'}
+          </div>
+        `;
       } else if (tab === 'users' && currentUser && currentUser.role === 'admin') {
         if (!NorthState.adminUsersLoaded) loadAdminUsers();
         detailHtml = `
@@ -1697,6 +1724,37 @@
         </div>
       `;
     }
+
+    async function loadNorthDevices() {
+      const status = document.getElementById('northDevicesStatus');
+      try {
+        NorthState.devices = await NorthAPI.getDevices();
+        NorthState.devicesLoaded = true;
+        renderApp();
+      } catch (error) {
+        if (status) status.textContent = 'Could not load devices: ' + error.message;
+      }
+    }
+
+    async function refreshNorthDevices() {
+      NorthState.devicesLoaded = false;
+      await loadNorthDevices();
+    }
+
+    async function revokeNorthDevice(deviceId) {
+      if (!window.confirm('Revoke this device session? It will need to sign in again.')) return;
+      const status = document.getElementById('northDevicesStatus');
+      try {
+        await NorthAPI.revokeDevice(deviceId);
+        NorthState.devicesLoaded = false;
+        await loadNorthDevices();
+      } catch (error) {
+        if (status) status.textContent = 'Could not revoke device: ' + error.message;
+      }
+    }
+
+    window.revokeNorthDevice = revokeNorthDevice;
+    window.refreshNorthDevices = refreshNorthDevices;
 
     function togglePermission(id) {
       const p = NorthState.permissions.find(x => x.id === id);
