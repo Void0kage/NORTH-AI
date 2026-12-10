@@ -37,6 +37,8 @@ from app.storage.database import (
     user_count,
     write_settings,
     write_user_data,
+    list_user_devices,
+    revoke_user_device,
 )
 
 app = FastAPI(title="NORTH API", version="0.1.0")
@@ -69,8 +71,8 @@ def current_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Sign in to continue.")
     return user
 
-def set_session_cookie(response: Response, user_id: str) -> dict:
-    token = create_session(user_id)
+def set_session_cookie(response: Response, user_id: str, request: Request) -> dict:
+    token = create_session(user_id, request.headers.get("user-agent", ""))
     response.set_cookie(
         "north_session",
         token,
@@ -96,20 +98,20 @@ def auth_session(request: Request) -> dict:
     }
 
 @app.post(f"{API_PREFIX}/auth/setup")
-def setup_admin(payload: SetupRequest, response: Response) -> dict:
+def setup_admin(payload: SetupRequest, request: Request, response: Response) -> dict:
     if not NORTH_SETUP_KEY or not hmac.compare_digest(payload.setup_key, NORTH_SETUP_KEY):
         raise HTTPException(status_code=403, detail="Initial account setup is not authorized.")
     user = create_first_admin(payload.email, payload.password)
     if not user:
         raise HTTPException(status_code=409, detail="Initial account setup has already been completed.")
-    return {"authenticated": True, "user": set_session_cookie(response, user["id"])}
+    return {"authenticated": True, "user": set_session_cookie(response, user["id"], request)}
 
 @app.post(f"{API_PREFIX}/auth/login")
-def login(payload: AccountCredentials, response: Response) -> dict:
+def login(payload: AccountCredentials, request: Request, response: Response) -> dict:
     user = authenticate_user(payload.email, payload.password)
     if not user:
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
-    return {"authenticated": True, "user": set_session_cookie(response, user["id"])}
+    return {"authenticated": True, "user": set_session_cookie(response, user["id"], request)}
 
 @app.post(f"{API_PREFIX}/auth/logout")
 def logout(request: Request, response: Response) -> dict:
@@ -124,6 +126,20 @@ def get_users(user: dict = Depends(current_user)) -> list[dict]:
     if user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Administrator access is required.")
     return list_users()
+
+@app.get(f"{API_PREFIX}/devices")
+def get_devices(user: dict = Depends(current_user)) -> list[dict]:
+    return list_user_devices(user["id"], user.get("device_id"))
+
+
+@app.delete(f"{API_PREFIX}/devices/{device_id}")
+def delete_device(device_id: str, user: dict = Depends(current_user)) -> dict:
+    if device_id == user.get("device_id"):
+        raise HTTPException(status_code=409, detail="Use Sign out to end the current device session.")
+    if not revoke_user_device(user["id"], device_id):
+        raise HTTPException(status_code=404, detail="Device not found or already revoked.")
+    return {"revoked": True}
+
 
 @app.get(f"{API_PREFIX}/workspace")
 def get_workspace(user: dict = Depends(current_user)) -> dict:
