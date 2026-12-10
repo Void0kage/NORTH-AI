@@ -28,10 +28,19 @@ def initialize() -> None:
             password_hash TEXT NOT NULL, password_salt TEXT NOT NULL,
             role TEXT NOT NULL CHECK(role IN ('admin', 'user')),
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS devices (
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL, label TEXT NOT NULL,
+            user_agent TEXT NOT NULL DEFAULT '', first_seen REAL NOT NULL,
+            last_seen REAL NOT NULL, revoked_at REAL,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)""")
         db.execute("""CREATE TABLE IF NOT EXISTS auth_sessions (
             token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
-            expires_at REAL NOT NULL,
-            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)""")
+            expires_at REAL NOT NULL, device_id TEXT,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY(device_id) REFERENCES devices(id) ON DELETE CASCADE)""")
+        session_columns = {row["name"] for row in db.execute("PRAGMA table_info(auth_sessions)")}
+        if "device_id" not in session_columns:
+            db.execute("ALTER TABLE auth_sessions ADD COLUMN device_id TEXT")
         db.execute("""CREATE TABLE IF NOT EXISTS user_settings (
             user_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
             PRIMARY KEY(user_id, key),
@@ -117,26 +126,55 @@ def authenticate_user(email: str, password: str) -> dict | None:
         return None
     return _user_record(row)
 
-def create_session(user_id: str, lifetime_seconds: int = 1209600) -> str:
+def create_session(user_id: str, user_agent: str = "", lifetime_seconds: int = 1209600) -> str:
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+    now = time.time()
+    agent = user_agent[:500]
+    lowered = agent.lower()
+    if "android" in lowered:
+        label = "Android device"
+    elif "iphone" in lowered or "ipad" in lowered:
+        label = "Apple mobile device"
+    elif "windows" in lowered:
+        label = "Windows computer"
+    elif "macintosh" in lowered or "mac os" in lowered:
+        label = "Mac computer"
+    elif "linux" in lowered:
+        label = "Linux computer"
+    else:
+        label = "Web browser"
+    device_id = str(uuid.uuid4())
     with connect() as db:
         db.execute(
-            "INSERT INTO auth_sessions(token_hash, user_id, expires_at) VALUES(?, ?, ?)",
-            (token_hash, user_id, time.time() + lifetime_seconds),
+            "INSERT INTO devices(id, user_id, label, user_agent, first_seen, last_seen) VALUES(?, ?, ?, ?, ?, ?)",
+            (device_id, user_id, label, agent, now, now),
+        )
+        db.execute(
+            "INSERT INTO auth_sessions(token_hash, user_id, expires_at, device_id) VALUES(?, ?, ?, ?)",
+            (token_hash, user_id, now + lifetime_seconds, device_id),
         )
     return token
 
 def get_session_user(token: str) -> dict | None:
     token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+    now = time.time()
     with connect() as db:
         row = db.execute(
-            """SELECT users.id, users.email, users.role
+            """SELECT users.id, users.email, users.role, auth_sessions.device_id
                FROM auth_sessions JOIN users ON users.id = auth_sessions.user_id
-               WHERE auth_sessions.token_hash = ? AND auth_sessions.expires_at > ?""",
-            (token_hash, time.time()),
+               LEFT JOIN devices ON devices.id = auth_sessions.device_id
+               WHERE auth_sessions.token_hash = ? AND auth_sessions.expires_at > ?
+                 AND (devices.id IS NULL OR devices.revoked_at IS NULL)""",
+            (token_hash, now),
         ).fetchone()
-    return _user_record(row) if row else None
+        if row and row["device_id"]:
+            db.execute("UPDATE devices SET last_seen = ? WHERE id = ?", (now, row["device_id"]))
+    if not row:
+        return None
+    user = _user_record(row)
+    user["device_id"] = row["device_id"]
+    return user
 
 def delete_session(token: str) -> None:
     token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
@@ -163,3 +201,34 @@ def write_user_data(user_id: str, key: str, payload: object) -> None:
                ON CONFLICT(user_id, key) DO UPDATE SET payload=excluded.payload""",
             (user_id, key, json.dumps(payload, ensure_ascii=False)),
         )
+
+
+def list_user_devices(user_id: str, current_device_id: str | None = None) -> list[dict]:
+    now = time.time()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT d.id, d.label, d.user_agent, d.first_seen, d.last_seen,
+                      CASE WHEN EXISTS (
+                          SELECT 1 FROM auth_sessions s
+                          WHERE s.device_id = d.id AND s.expires_at > ?
+                      ) THEN 1 ELSE 0 END AS active
+               FROM devices d
+               WHERE d.user_id = ? AND d.revoked_at IS NULL
+               ORDER BY d.last_seen DESC""",
+            (now, user_id),
+        ).fetchall()
+    return [{**dict(row), "is_current": row["id"] == current_device_id} for row in rows]
+
+
+def revoke_user_device(user_id: str, device_id: str) -> bool:
+    now = time.time()
+    with connect() as db:
+        row = db.execute(
+            "SELECT id FROM devices WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
+            (device_id, user_id),
+        ).fetchone()
+        if not row:
+            return False
+        db.execute("UPDATE devices SET revoked_at = ? WHERE id = ?", (now, device_id))
+        db.execute("DELETE FROM auth_sessions WHERE device_id = ?", (device_id,))
+    return True
