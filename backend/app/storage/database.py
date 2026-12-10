@@ -232,3 +232,35 @@ def revoke_user_device(user_id: str, device_id: str) -> bool:
         db.execute("UPDATE devices SET revoked_at = ? WHERE id = ?", (now, device_id))
         db.execute("DELETE FROM auth_sessions WHERE device_id = ?", (device_id,))
     return True
+
+
+def list_all_devices(current_device_id: str | None = None) -> list[dict]:
+    now = time.time()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT d.id, d.user_id, users.email AS account_email, users.role AS account_role,
+                      d.label, d.user_agent, d.first_seen, d.last_seen,
+                      CASE WHEN EXISTS (
+                          SELECT 1 FROM auth_sessions s
+                          WHERE s.device_id = d.id AND s.expires_at > ?
+                      ) THEN 1 ELSE 0 END AS active
+               FROM devices d JOIN users ON users.id = d.user_id
+               WHERE d.revoked_at IS NULL
+               ORDER BY d.last_seen DESC""",
+            (now,),
+        ).fetchall()
+    return [{**dict(row), "is_current": row["id"] == current_device_id} for row in rows]
+
+
+def revoke_any_device(device_id: str) -> bool:
+    now = time.time()
+    with connect() as db:
+        row = db.execute(
+            "SELECT id FROM devices WHERE id = ? AND revoked_at IS NULL",
+            (device_id,),
+        ).fetchone()
+        if not row:
+            return False
+        db.execute("UPDATE devices SET revoked_at = ? WHERE id = ?", (now, device_id))
+        db.execute("DELETE FROM auth_sessions WHERE device_id = ?", (device_id,))
+    return True
