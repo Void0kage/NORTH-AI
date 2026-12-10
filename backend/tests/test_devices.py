@@ -37,7 +37,7 @@ def test_account_can_view_and_revoke_its_own_device_sessions(tmp_path, monkeypat
         assert len(records) == 2
         assert any(item["is_current"] and item["label"] == "Android device" for item in records)
         windows = next(item for item in records if item["label"] == "Windows computer")
-        assert windows["active"] is True
+        assert windows["active"] == 1
 
         self_revoke = owner.delete(f"/api/devices/{next(item['id'] for item in records if item['is_current'])}")
         assert self_revoke.status_code == 409
