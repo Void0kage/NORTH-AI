@@ -39,6 +39,8 @@ from app.storage.database import (
     write_user_data,
     list_user_devices,
     revoke_user_device,
+    list_all_devices,
+    revoke_any_device,
 )
 
 app = FastAPI(title="NORTH API", version="0.1.0")
@@ -137,6 +139,24 @@ def delete_device(device_id: str, user: dict = Depends(current_user)) -> dict:
     if device_id == user.get("device_id"):
         raise HTTPException(status_code=409, detail="Use Sign out to end the current device session.")
     if not revoke_user_device(user["id"], device_id):
+        raise HTTPException(status_code=404, detail="Device not found or already revoked.")
+    return {"revoked": True}
+
+
+@app.get(f"{API_PREFIX}/admin/devices")
+def get_all_devices(user: dict = Depends(current_user)) -> list[dict]:
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access is required.")
+    return list_all_devices(user.get("device_id"))
+
+
+@app.delete(f"{API_PREFIX}/admin/devices/{{device_id}}")
+def admin_revoke_device(device_id: str, user: dict = Depends(current_user)) -> dict:
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access is required.")
+    if device_id == user.get("device_id"):
+        raise HTTPException(status_code=409, detail="Use Sign out to end the current device session.")
+    if not revoke_any_device(device_id):
         raise HTTPException(status_code=404, detail="Device not found or already revoked.")
     return {"revoked": True}
 
