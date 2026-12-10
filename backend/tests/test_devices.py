@@ -79,3 +79,38 @@ def test_device_listing_is_account_scoped(tmp_path, monkeypatch):
         assert own_devices.status_code == 200
         assert len(own_devices.json()) == 1
         assert own_devices.json()[0]["is_current"] is True
+
+
+def test_admin_can_view_and_revoke_devices_across_accounts(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "north-admin-devices.db")
+    monkeypatch.setattr(main, "NORTH_SETUP_KEY", "device-test-setup-key-that-is-long-enough")
+
+    with TestClient(main.app) as owner, TestClient(
+        main.app,
+        headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120"},
+    ) as another_account:
+        owner.post(
+            "/api/auth/setup",
+            json={
+                "email": "owner@example.com",
+                "password": "a-strong-password-for-testing",
+                "setup_key": "device-test-setup-key-that-is-long-enough",
+            },
+        )
+        owner.post(
+            "/api/admin/users",
+            json={"email": "member@example.com", "password": "another-strong-password"},
+        )
+        another_account.post(
+            "/api/auth/login",
+            json={"email": "member@example.com", "password": "another-strong-password"},
+        )
+
+        inventory = owner.get("/api/admin/devices")
+        assert inventory.status_code == 200
+        member_device = next(item for item in inventory.json() if item["account_email"] == "member@example.com")
+        assert another_account.get("/api/admin/devices").status_code == 403
+
+        response = owner.delete(f"/api/admin/devices/{member_device['id']}")
+        assert response.status_code == 200
+        assert another_account.get("/api/settings").status_code == 401
